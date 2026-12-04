@@ -1,3 +1,87 @@
+# CHOSHIDESK (澄視デスク) — CHIEF SYSTEMS & UI ENGINEER MANDATE
+
+ChoshiDesk is an open-source, cleanroom rival fork of RustDesk (AGPL-3.0) built
+to outperform SuperDisplay, spacedesk and Parsec on Windows (`x86_64`) and
+Android (`arm64-v8a` / `armeabi-v7a`, Samsung Galaxy Tab S5e 2560×1600 Super
+AMOLED), while preserving 100% of RustDesk's encrypted remote desktop, file
+transfer, TCP tunneling and OAuth/OIDC capabilities.
+
+## Session bootstrap
+
+1. Read `CHOSHI_DOCS.md` first. It is the authoritative log of completed work.
+   Never re-implement or overwrite work recorded there.
+2. Treat `./reference/`, `../../Kaiteyo Project` and `../../Chikura Project` as
+   read-only visual/UX references. ChoshiDesk must belong to the same suite:
+   monochrome, no Material, Chiru display face.
+3. Verify with the real toolchain before claiming success. Update
+   `CHOSHI_DOCS.md` before ending a turn.
+
+## Verified host toolchain (this machine, 2026-12)
+
+The `F:` paths in older notes are stale — that drive does not exist here.
+
+```powershell
+$env:PATH = "C:\Users\Admin\.cargo\bin;G:\Bunker\Admin\Kawaru\Development\Softwares\flutter\bin;C:\Program Files\LLVM\bin;$env:PATH"
+$env:LIBCLANG_PATH = "C:\Program Files\LLVM\bin"
+```
+
+- Rust: `C:\Users\Admin\.rustup` / `C:\Users\Admin\.cargo`, stable MSVC
+  (`cargo 1.99.0`). Only `x86_64-pc-windows-msvc` target is installed.
+- Flutter 3.50.1 / Dart 3.14.0 at `G:\...\Softwares\flutter\bin`.
+- LLVM / `libclang.dll` at `C:\Program Files\LLVM\bin`.
+- Sibling suites: `G:\Bunker\Admin\Kawaru\Development\Kaiteyo Project\Kaiteyo\Kaiteyo`
+  and `...\Chikura Project\Chikura\Chikura` (one level up from `ChoshiDesk Project`).
+
+## Hard rules
+
+- No placeholders, `TODO` stubs or mocks. Every FFI binding, shader and widget
+  must be complete and compilable.
+- Conserve context: never read `Cargo.lock`, `vcpkg.json`, `ios/`, `macos/` or
+  `linux/` unless required. Test `choshi-core` in isolation first.
+- Logging: no `debug`+ inside per-tick polling loops; use `trace` or
+  `hbb_common::throttled_log!`.
+- Preserve the existing RustDesk path when a Choshi feature is off. Prefer
+  additive, `#[cfg]`-gated changes; keep shared-file hooks thin.
+- Do not run `flutter_rust_bridge_codegen` unless the generated bridge is
+  absent and analysis is otherwise impossible; hand-write Dart wrappers for new
+  FFI calls. Never commit generated bridge files.
+- Localization follows the rules in the RustDesk guide below.
+
+## Architecture (never deviate)
+
+- Wired link is pure `adb forward` — **no AOA** — so MTP and ADB stay usable.
+  `tcp:7001` video/audio, `tcp:7002` `TCP_NODELAY` express input/telemetry.
+- Express input record is 20 bytes, little-endian (`input_lane`); telemetry ACK
+  every 50 ms drives the AIMD bitrate controller, hard-capped by the measured
+  USB link speed.
+- USB speed is read from the hub via SetupAPI/`IOCTL_USB_GET_NODE_CONNECTION_INFORMATION_EX_V2`,
+  never guessed from a monitor/port index.
+- Windows input uses `CreateSyntheticPointerDevice` (`PT_PEN` 4096→1024,
+  ±90° tilt, hover, barrel/eraser; `PT_TOUCH` 10 contacts) and `SendInput`
+  extended scancodes / virtual-desktop absolute mouse for hub HID.
+- Virtual display is `libs/virtual_display`; target monitors by PnP hardware
+  ID / EDID (`CHOSHI_VDD_01`, 16:10 2560×1600), never by fragile numeric index.
+- Four monochrome themes only (`flutter/lib/common/choshi_theme.dart`):
+  OLED Black (default), Gray, Light, Sepia. No Material ripples, FABs, elevation
+  or accent hues. Chiru (`ChoshiFonts.chiru`) is display/brand only; body and
+  telemetry use system/monospace faces.
+
+## Roadmap (execute in order)
+
+1. **Baseline:** `cargo check --lib`, `cargo test -p choshi-core`, Flutter
+   `pub get` + `analyze`. Fix every error; record exact commands/results.
+2. **Monitor lock, static sharpness, hub keyboard:** hardware-ID monitor lock
+   and `ChangeDisplaySettingsExW` presets; lossless dirty-rect frame on pen-up /
+   >80 ms idle; complete the `flags::KEY` path for physical USB-hub keyboards.
+3. **Android decode + shader:** `MediaCodec` with `KEY_LOW_LATENCY=1` into a
+   `SurfaceTexture`, OpenGL ES 3.0 CAS + OLED contrast/black-floor + gamma +
+   saturation, parameters driven live from the tablet pill.
+4. **Unified UI:** strip remaining RustDesk branding; Discord-style desktop
+   rail + sidebar, 澄視 LINK command card; monochrome Android home and
+   draggable auto-hiding control pill.
+
+---
+
 # RustDesk Guide
 
 ## Project Layout

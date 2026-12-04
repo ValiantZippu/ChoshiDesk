@@ -1,0 +1,376 @@
+/* ============================================================
+   ChoshiDesk landing page — the app mockup and the learning-loop
+   diagram used by the landing slides (layouts/landing.html).
+   Slide scaffolding, the floating bar and the hero live in
+   slides.css; this file only holds the product visuals.
+   ============================================================ */
+
+/* ------------------------ Hero diorama ------------------------ */
+
+/* The desk drawing is a grid cell in slides.css (the shared plate rules
+   are made for a raster castle behind the copy); only its own halo
+   decoration is dropped, since the scene already fills the cell. */
+.home-hero .hero-arch.is-desk::after {
+  display: none;
+}
+
+/* ------------------------ Product mockup ------------------------ */
+
+.landing-showcase {
+  padding: var(--space-6) 0 var(--space-12);
+  display: flex;
+  justify-content: center;
+}
+
+.app-frame {
+  width: min(920px, 100%);
+  border-radius: var(--radius-xl);
+  border: 0.5px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow-card-hover), 0 40px 80px -40px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+
+.app-frame-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 0.5px solid var(--border);
+  background: var(--surface-raised, var(--surface));
+}
+
+.app-frame-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+
+/* Window chrome stays monochrome: three weights of the theme's own ink
+   instead of the macOS red/yellow/green. */
+.app-frame-dot:nth-child(1) { opacity: 0.75; }
+.app-frame-dot:nth-child(2) { opacity: 0.45; }
+.app-frame-dot:nth-child(3) { opacity: 0.25; }
+
+.app-frame-path {
+  margin-left: auto;
+  margin-right: auto;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  letter-spacing: 0.02em;
+}
+
+.app-frame-body {
+  display: grid;
+  grid-template-columns: 200px 1fr;
+  min-height: 380px;
+}
+
+.app-frame-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  border-right: 0.5px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 60%, transparent);
+}
+
+.app-frame-brand {
+  font-size: var(--text-xl);
+  color: var(--accent);
+  font-weight: 700;
+  padding: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-3);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.app-frame-brand-sub {
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-label);
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.app-frame-nav-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+.app-frame-nav-item.is-active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.app-frame-nav-item.is-muted {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+.app-frame-nav-spacer { flex: 1; }
+
+.app-frame-badge {
+  margin-left: auto;
+  font-size: var(--text-xs);
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-xs);
+  background: var(--accent);
+  color: var(--accent-contrast, #0a0a0b);
+}
+
+.app-frame-main {
+  padding: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.app-frame-kicker {
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-label);
+  color: var(--accent);
+}
+
+.app-frame-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-3);
+}
+
+.app-frame-stat {
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  border: 0.5px solid var(--border);
+  background: var(--surface-raised, var(--surface));
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.app-frame-stat-value {
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.app-frame-stat-label {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.app-frame-kanji-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-3);
+}
+
+.app-frame-kanji-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  border: 0.5px solid var(--border);
+  background: var(--surface-raised, var(--surface));
+}
+
+.app-frame-kanji {
+  font-size: 44px;
+  line-height: 1.1;
+}
+
+.app-frame-kanji-reading {
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+.app-frame-kanji-meaning {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.app-frame-decks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.app-frame-deck {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  border: 0.5px solid var(--border);
+  background: var(--surface-raised, var(--surface));
+  font-size: var(--text-sm);
+}
+
+.app-frame-deck-count {
+  font-size: var(--text-xs);
+  color: var(--accent);
+}
+
+/* ------------------------ Ecosystem loop ------------------------ */
+
+.ecosystem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-6) 0;
+}
+
+.ecosystem-node {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  cursor: default;
+  /* Lift without layout shift: transform + shadow only, nothing that
+     changes geometry — the row never reflows while hovering. */
+  transition: border-color var(--duration-base) var(--ease-out),
+    background-color var(--duration-base) var(--ease-out),
+    box-shadow var(--duration-base) var(--ease-out),
+    transform var(--duration-base) var(--ease-out);
+}
+
+.ecosystem-node:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: color-mix(in srgb, var(--accent) 5%, var(--surface));
+  box-shadow: 0 6px 20px color-mix(in srgb, var(--accent) 12%, transparent);
+  transform: translateY(-2px);
+}
+
+.ecosystem-node .icon {
+  color: var(--accent);
+  transition: transform var(--duration-base) var(--ease-spring);
+}
+
+.ecosystem-node:hover .icon {
+  transform: scale(1.12);
+}
+
+.ecosystem-node .icon {
+  color: var(--accent);
+}
+
+.ecosystem-arrow {
+  width: 26px;
+  height: 0;
+  border-top: 1.5px dashed var(--border);
+  position: relative;
+}
+
+.ecosystem-arrow::after {
+  content: "";
+  position: absolute;
+  right: -1px;
+  top: -3px;
+  border: 4px solid transparent;
+  border-left: 6px solid var(--border);
+}
+
+/* App-frame mockup brand row now carries the SVG mark. */
+.app-frame-brand .brand-ink {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+}
+
+.app-frame-brand img {
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-sm);
+  flex-shrink: 0;
+}
+
+/* --------------------------- Section headers --------------------------- */
+
+/* Landing slides pair the headline with its lead: title on the left, prose
+   on the right, both aligned to the slide's full width. The shared
+   .section-header is a single 720px column, which left the headline
+   stranded at the far left with nothing beneath it while the showcase was
+   centred - and cost ~150px of height on a scroll-snapped slide. */
+body.is-immersive .slide > .slide-inner > .section-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr);
+  column-gap: clamp(var(--space-6), 4vw, var(--space-16));
+  align-items: start;
+  max-width: none;
+  margin-bottom: var(--space-10);
+}
+body.is-immersive .slide > .slide-inner > .section-header .slide-kicker {
+  grid-column: 1 / -1;
+}
+body.is-immersive .slide > .slide-inner > .section-header .slide-title {
+  margin: 0;
+  max-width: 18ch;
+}
+body.is-immersive .slide > .slide-inner > .section-header .slide-lead {
+  margin: 0 0 6px;
+  max-width: 50ch;
+}
+
+@media (max-width: 900px) {
+  body.is-immersive .slide > .slide-inner > .section-header {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--space-4);
+    align-items: start;
+  }
+  body.is-immersive .slide > .slide-inner > .section-header .slide-title,
+  body.is-immersive .slide > .slide-inner > .section-header .slide-lead {
+    max-width: 34ch;
+  }
+}
+
+/* Closing slide: the poster mark, the stat wall and the buttons all want
+   the same viewport. Trim the mark and the gaps so the download deck lands
+   inside one screen instead of hanging off the bottom. */
+body.is-immersive .slide-close .hero-close-mark {
+  width: clamp(112px, 12vw, 168px);
+  margin-bottom: var(--space-4);
+}
+body.is-immersive .slide-close .close-stats {
+  margin: var(--space-8) auto var(--space-6);
+}
+
+/* --------------------------- Responsive --------------------------- */
+
+@media (max-width: 720px) {
+  .app-frame-body {
+    grid-template-columns: 1fr;
+  }
+
+  .app-frame-sidebar {
+    display: none;
+  }
+
+  .app-frame-stats,
+  .app-frame-kanji-row {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .ecosystem {
+    gap: var(--space-3);
+  }
+
+  .ecosystem-arrow {
+    display: none;
+  }
+}

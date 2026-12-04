@@ -1932,8 +1932,8 @@ class RustdeskImpl {
   String mainGetCommonSync({required String key, dynamic hint}) {
     const prefix = 'resolve-api-server:';
     if (key.startsWith(prefix)) {
-      return js.context
-          .callMethod('getByName', ['api_server', key.substring(prefix.length)]);
+      return js.context.callMethod(
+          'getByName', ['api_server', key.substring(prefix.length)]);
     }
     throw UnimplementedError("mainGetCommonSync");
   }
@@ -1949,12 +1949,15 @@ class RustdeskImpl {
   }
 
   Future<void> sessionSetCommon(
-      {required UuidValue sessionId, required String key, required String value, dynamic hint}) {
-      js.context.callMethod('setByName', [
-        'common',
-        jsonEncode({'name': key, 'value': value})
-      ]);
-      return Future.value();
+      {required UuidValue sessionId,
+      required String key,
+      required String value,
+      dynamic hint}) {
+    js.context.callMethod('setByName', [
+      'common',
+      jsonEncode({'name': key, 'value': value})
+    ]);
+    return Future.value();
   }
 
   String? sessionGetCommonSync(
@@ -2088,6 +2091,107 @@ class RustdeskImpl {
   Future<String> mainDeployDevice(
       {required String token, required String id, dynamic hint}) {
     throw UnimplementedError("mainDeployDevice");
+  }
+
+  String choshiEngineReport({dynamic hint}) {
+    return '{"name":"choshi-core","version":"0.1.0","os":"web","arch":"wasm",'
+        '"usb_link_inspector":false,"adb_transport":false,"synthetic_pen":false,'
+        '"synthetic_touch":false,"hid_passthrough":false,'
+        '"express_packet_bytes":20,"adb_path":null}';
+  }
+
+  String choshiUsbInspect({dynamic hint}) {
+    return '{"supported":false,"devices":[],"android":null,'
+        '"note":"USB link inspection requires the native desktop client"}';
+  }
+
+  String choshiAdbStart(
+      {required int videoPort,
+      required int inputPort,
+      required String serial,
+      dynamic hint}) {
+    return _choshiAdbUnsupported(videoPort, inputPort);
+  }
+
+  String choshiAdbStop({dynamic hint}) {
+    return _choshiAdbStopped();
+  }
+
+  String choshiAdbStatus({dynamic hint}) {
+    return _choshiAdbStopped();
+  }
+
+  String choshiLaneStatus({dynamic hint}) {
+    return '{"state":"stopped","port":7002,"speed":"unknown","target_kbps":0,'
+        '"telemetry_frames":0,"input_packets":0,"reconnect_count":0,'
+        '"last_error":null}';
+  }
+
+  String choshiPenTest(
+      {required double x,
+      required double y,
+      required int pressure,
+      required int tiltX,
+      required int tiltY,
+      dynamic hint}) {
+    return '{"ok":false,'
+        '"error":"synthetic pen injection requires the native desktop client"}';
+  }
+
+  String choshiTabletStatus({dynamic hint}) {
+    return '{"state":"stopped","port":7002,"telemetry_frames":0,'
+        '"connections":0,"last_error":null}';
+  }
+
+  String choshiDisplayMonitors({dynamic hint}) {
+    return '{"supported":false,"preferred_id":"CHOSHI_VDD_01",'
+        '"panel":{"width":2560,"height":1600},"monitors":[],"target":null,'
+        '"presets":[]}';
+  }
+
+  String choshiDisplayLock({required String preferredId, dynamic hint}) {
+    return '{"preferred_id":"$preferredId","target":null}';
+  }
+
+  String choshiDisplaySetResolution(
+      {required String deviceName,
+      required int width,
+      required int height,
+      required int refreshHz,
+      dynamic hint}) {
+    return '{"ok":false,"device_name":"$deviceName",'
+        '"error":"display mode switching requires the native desktop client"}';
+  }
+
+  bool choshiInputSend(
+      {required int kind,
+      required int flags,
+      required int pointerId,
+      required int buttons,
+      required int x,
+      required int y,
+      required int pressure,
+      required int tiltX,
+      required int tiltY,
+      required int deltaX,
+      required int deltaY,
+      required int scanCode,
+      required int timestampMs,
+      dynamic hint}) {
+    return false;
+  }
+
+  String _choshiAdbStopped() {
+    return '{"state":"stopped","serial":null,"adb_path":null,'
+        '"video_port":7001,"input_port":7002,"forwards":[],'
+        '"reconnect_count":0,"last_error":null}';
+  }
+
+  String _choshiAdbUnsupported(int videoPort, int inputPort) {
+    return '{"state":"error","serial":null,"adb_path":null,'
+        '"video_port":$videoPort,"input_port":$inputPort,"forwards":[],'
+        '"reconnect_count":0,'
+        '"last_error":"adb transport is not available on web"}';
   }
 
   void dispose() {}

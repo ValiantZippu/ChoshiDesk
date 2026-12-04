@@ -1,0 +1,292 @@
+/* ============================================================
+   CHOSHIDESK — Theme Engine (Monochrome)
+
+   Four base modes, one identity. No accent set, no colour wheel —
+   the product is black, gray, light and sepia, exactly like the
+   application (core/.../presentation/common/theme/Color.kt).
+
+     oled  · AMOLED Black — the default/signature theme
+     dark  · Gray
+     light · Light
+     sepia · Sepia (reading)
+
+   Selected via data attributes on <html>:
+     data-base-mode="oled|dark|light|sepia"
+     data-accent="monochrome"   (kept for app parity; there is only one)
+     data-glass="true|false"
+   ============================================================ */
+
+:root {
+  /* --- Default: AMOLED Black --- */
+  --bg: #000000;
+  --surface: #0A0A0A;
+  --surface-elevated: #101010;
+  --surface-interactive: #1A1A1A;
+  --surface-hover: #141414;
+  --surface-active: #222222;
+  --surface-raised: #0D0D0D;
+  --border: #262626;
+  --border-subtle: rgba(255, 255, 255, 0.16);
+  --text-primary: #F2F2F2;
+  --text-secondary: #A0A0A0;
+  --text-muted: #6E6E6E;
+  --text-faint: #4A4A4A;
+  --text-inverse: #000000;
+  --white-hover: rgba(255, 255, 255, 0.04);
+
+  --accent: #E0E0E0;
+  --accent-dark: #BDBDBD;
+  --accent-secondary: #9E9E9E;
+  --accent-secondary-dark: #757575;
+  --accent-tertiary: #616161;
+  --on-accent: #121212;
+  --on-accent-secondary: #121212;
+
+  --accent-contrast: var(--on-accent);
+  --accent-glow: rgba(224, 224, 224, 0.14);
+  --accent-glow-strong: rgba(224, 224, 224, 0.3);
+  --accent-secondary-glow: rgba(158, 158, 158, 0.12);
+  --accent-soft: rgba(224, 224, 224, 0.08);
+  --accent-softer: rgba(224, 224, 224, 0.05);
+  --gradient-accent: linear-gradient(135deg, #E0E0E0 0%, #BDBDBD 100%);
+  --gradient-secondary: linear-gradient(135deg, #9E9E9E 0%, #757575 100%);
+  --gradient-progress: linear-gradient(90deg, #E0E0E0 0%, #BDBDBD 100%);
+  --selection-bg: rgba(224, 224, 224, 0.28);
+
+  --success: #C2FC8B;
+  --warning: #FEAB57;
+  --error: #FF6B6B;
+  --info: #7BC8FF;
+  --new: #A78BFA;
+
+  --gradient-surface: linear-gradient(180deg, #0A0A0A 0%, #000000 100%);
+
+  --shadow-panel: 0 4px 24px rgba(0, 0, 0, 0.4);
+  --shadow-card: 0 4px 24px rgba(0, 0, 0, 0.28);
+  --shadow-card-hover: 0 8px 32px rgba(0, 0, 0, 0.4);
+  --shadow-dialog: 0 16px 48px rgba(0, 0, 0, 0.6);
+  --shadow-float: 0 12px 40px rgba(0, 0, 0, 0.5);
+}
+
+/* --- Gray (a true low-contrast charcoal, not a raised black) --- */
+[data-base-mode="dark"] {
+  --bg: #141414;
+  --surface: #1E1E1E;
+  --surface-elevated: #242424;
+  --surface-interactive: #2A2A2A;
+  --surface-hover: #242424;
+  --surface-active: #303030;
+  --surface-raised: #1A1A1A;
+  --border: #333333;
+  --border-subtle: rgba(255, 255, 255, 0.2);
+  --text-primary: #F0F0F0;
+  --text-secondary: #B4B4B4;
+  --text-muted: #868686;
+  --text-faint: #606060;
+  --text-inverse: #141414;
+  --white-hover: rgba(255, 255, 255, 0.06);
+  --accent: #F0F0F0;
+  --accent-dark: #D0D0D0;
+  --on-accent: #141414;
+  --accent-contrast: var(--on-accent);
+  --gradient-surface: linear-gradient(180deg, #1E1E1E 0%, #141414 100%);
+  --shadow-panel: 0 4px 24px rgba(0, 0, 0, 0.36);
+  --shadow-card: 0 4px 24px rgba(0, 0, 0, 0.28);
+  --shadow-card-hover: 0 8px 32px rgba(0, 0, 0, 0.36);
+  --shadow-dialog: 0 16px 48px rgba(0, 0, 0, 0.52);
+  --shadow-float: 0 12px 40px rgba(0, 0, 0, 0.44);
+}
+
+/* --- Light --- */
+[data-base-mode="light"] {
+  --bg: #F5F5F5;
+  --surface: #FFFFFF;
+  --surface-elevated: #FFFFFF;
+  --surface-interactive: #FAFAFA;
+  --surface-hover: #EFEFEF;
+  --surface-active: #E4E4E4;
+  --surface-raised: #FBFBFB;
+  --border: #DCDCDC;
+  --border-subtle: rgba(0, 0, 0, 0.12);
+  --text-primary: #1A1A1A;
+  --text-secondary: #5E5E5E;
+  --text-muted: #8E8E8E;
+  --text-faint: #B4B4B4;
+  --text-inverse: #F5F5F5;
+  --white-hover: rgba(0, 0, 0, 0.04);
+  /* Light surfaces need a darker gray or the monochrome accent vanishes
+     against the paper. Still monochrome. */
+  --accent: #3F3F3F;
+  --accent-dark: #262626;
+  --accent-secondary: #6E6E6E;
+  --accent-secondary-dark: #4A4A4A;
+  --on-accent: #F5F5F5;
+  --on-accent-secondary: #F5F5F5;
+  --accent-contrast: var(--on-accent);
+  --accent-glow: rgba(0, 0, 0, 0.08);
+  --accent-glow-strong: rgba(0, 0, 0, 0.16);
+  --accent-secondary-glow: rgba(0, 0, 0, 0.06);
+  --accent-soft: rgba(0, 0, 0, 0.06);
+  --accent-softer: rgba(0, 0, 0, 0.04);
+  --gradient-accent: linear-gradient(135deg, #3F3F3F 0%, #262626 100%);
+  --gradient-secondary: linear-gradient(135deg, #6E6E6E 0%, #4A4A4A 100%);
+  --gradient-progress: linear-gradient(90deg, #3F3F3F 0%, #262626 100%);
+  --selection-bg: rgba(0, 0, 0, 0.16);
+  --gradient-surface: linear-gradient(180deg, #FFFFFF 0%, #F7F7F7 100%);
+  --shadow-panel: 0 4px 24px rgba(0, 0, 0, 0.08);
+  --shadow-card: 0 4px 16px rgba(0, 0, 0, 0.06);
+  --shadow-card-hover: 0 8px 28px rgba(0, 0, 0, 0.12);
+  --shadow-dialog: 0 16px 48px rgba(0, 0, 0, 0.2);
+  --shadow-float: 0 12px 40px rgba(0, 0, 0, 0.14);
+}
+
+/* --- Sepia (paper) --- */
+[data-base-mode="sepia"] {
+  --bg: #F4ECD8;
+  --surface: #E9DEC4;
+  --surface-elevated: #E1D5BD;
+  --surface-interactive: #F7F1E6;
+  --surface-hover: #EDE4D2;
+  --surface-active: #DCCFB6;
+  --surface-raised: #EEE6D5;
+  --border: #CDBE9F;
+  --border-subtle: rgba(44, 36, 27, 0.15);
+  --text-primary: #2C241B;
+  --text-secondary: #6B5B45;
+  --text-muted: #96866C;
+  --text-faint: #B4A78F;
+  --text-inverse: #F4ECD8;
+  --white-hover: rgba(44, 36, 27, 0.04);
+  --accent: #3A2E20;
+  --accent-dark: #241C14;
+  --accent-secondary: #6B5B45;
+  --accent-secondary-dark: #4E4133;
+  --on-accent: #F4ECD8;
+  --on-accent-secondary: #F4ECD8;
+  --accent-contrast: var(--on-accent);
+  --accent-glow: rgba(44, 36, 27, 0.1);
+  --accent-glow-strong: rgba(44, 36, 27, 0.2);
+  --accent-secondary-glow: rgba(44, 36, 27, 0.08);
+  --accent-soft: rgba(44, 36, 27, 0.08);
+  --accent-softer: rgba(44, 36, 27, 0.05);
+  --gradient-accent: linear-gradient(135deg, #3A2E20 0%, #241C14 100%);
+  --gradient-secondary: linear-gradient(135deg, #6B5B45 0%, #4E4133 100%);
+  --gradient-progress: linear-gradient(90deg, #3A2E20 0%, #241C14 100%);
+  --selection-bg: rgba(44, 36, 27, 0.2);
+  --gradient-surface: linear-gradient(180deg, #E9DEC4 0%, #E1D5BD 100%);
+  --shadow-panel: 0 4px 24px rgba(44, 36, 27, 0.1);
+  --shadow-card: 0 4px 16px rgba(44, 36, 27, 0.08);
+  --shadow-card-hover: 0 8px 28px rgba(44, 36, 27, 0.14);
+  --shadow-dialog: 0 16px 48px rgba(44, 36, 27, 0.22);
+  --shadow-float: 0 12px 40px rgba(44, 36, 27, 0.18);
+}
+
+/* --- Monochrome accent (the only accent) --- */
+[data-accent="monochrome"] {
+  --accent: #E0E0E0;
+  --accent-dark: #BDBDBD;
+  --accent-secondary: #9E9E9E;
+  --accent-secondary-dark: #757575;
+  --accent-tertiary: #616161;
+  --on-accent: #121212;
+  --on-accent-secondary: #121212;
+  --accent-contrast: var(--on-accent);
+  --accent-glow: rgba(224, 224, 224, 0.14);
+  --accent-glow-strong: rgba(224, 224, 224, 0.3);
+  --accent-secondary-glow: rgba(158, 158, 158, 0.12);
+  --accent-soft: rgba(224, 224, 224, 0.08);
+  --accent-softer: rgba(224, 224, 224, 0.05);
+  --gradient-accent: linear-gradient(135deg, #E0E0E0 0%, #BDBDBD 100%);
+  --gradient-secondary: linear-gradient(135deg, #9E9E9E 0%, #757575 100%);
+  --gradient-progress: linear-gradient(90deg, #E0E0E0 0%, #BDBDBD 100%);
+  --selection-bg: rgba(224, 224, 224, 0.28);
+}
+
+/* Light and sepia need their own monochrome accent (a white-gray accent is
+   invisible on paper). This must stay after the accent block — equal
+   specificity, so source order decides. */
+[data-base-mode="light"][data-accent="monochrome"] {
+  --accent: #3F3F3F;
+  --accent-dark: #1F1F1F;
+  --accent-secondary: #6E6E6E;
+  --accent-secondary-dark: #4A4A4A;
+  --on-accent: #F5F5F5;
+  --accent-contrast: var(--on-accent);
+  --accent-glow: rgba(0, 0, 0, 0.08);
+  --accent-glow-strong: rgba(0, 0, 0, 0.16);
+  --accent-secondary-glow: rgba(0, 0, 0, 0.06);
+  --accent-soft: rgba(0, 0, 0, 0.06);
+  --accent-softer: rgba(0, 0, 0, 0.04);
+  --gradient-accent: linear-gradient(135deg, #3F3F3F 0%, #1F1F1F 100%);
+  --gradient-secondary: linear-gradient(135deg, #6E6E6E 0%, #4A4A4A 100%);
+  --gradient-progress: linear-gradient(90deg, #3F3F3F 0%, #1F1F1F 100%);
+  --selection-bg: rgba(0, 0, 0, 0.16);
+}
+
+[data-base-mode="sepia"][data-accent="monochrome"] {
+  --accent: #3A2E20;
+  --accent-dark: #241C14;
+  --accent-secondary: #6B5B45;
+  --accent-secondary-dark: #4E4133;
+  --on-accent: #F4ECD8;
+  --accent-contrast: var(--on-accent);
+  --accent-glow: rgba(44, 36, 27, 0.1);
+  --accent-glow-strong: rgba(44, 36, 27, 0.2);
+  --accent-secondary-glow: rgba(44, 36, 27, 0.08);
+  --accent-soft: rgba(44, 36, 27, 0.08);
+  --accent-softer: rgba(44, 36, 27, 0.05);
+  --gradient-accent: linear-gradient(135deg, #3A2E20 0%, #241C14 100%);
+  --gradient-secondary: linear-gradient(135deg, #6B5B45 0%, #4E4133 100%);
+  --gradient-progress: linear-gradient(90deg, #3A2E20 0%, #241C14 100%);
+  --selection-bg: rgba(44, 36, 27, 0.2);
+}
+
+/* --- Translucency: frost lives ONLY on floating chrome — the topbar
+   pill, the More menu, dialogs and the section rail — each carrying its
+   own backdrop-filter in its own rule. Nothing structural blurs: the
+   full-width header bar, app window, content panel and sidebar stay
+   plain, otherwise the whole page top hazes over and the GPU burns for
+   zero visible effect. --- */
+.floatnav {
+  background: transparent;
+}
+
+/* Raster brush plates (nav, footer, error pages, app mock, closing):
+   white-on-black strokes need inverting on pale surfaces so the mark
+   reads as sumi on paper. Loaded on every page, including error pages. */
+[data-base-mode="light"] .floatnav-logo,
+[data-base-mode="light"] .nav-logo,
+[data-base-mode="light"] .hero-close-mark,
+[data-base-mode="light"] .app-frame-brand img,
+[data-base-mode="light"] .error-mark,
+[data-base-mode="sepia"] .floatnav-logo,
+[data-base-mode="sepia"] .nav-logo,
+[data-base-mode="sepia"] .hero-close-mark,
+[data-base-mode="sepia"] .app-frame-brand img,
+[data-base-mode="sepia"] .error-mark {
+  filter: invert(1);
+}
+
+/* Light/sepia: the brush logo is already theme-inked via currentColor —
+   it turns sumi-dark automatically (no white stroke anywhere). Sepia
+   nudges the ink warm-brown so it sits in the paper world. */
+[data-base-mode="sepia"] .floatnav-logo-smart,
+[data-base-mode="sepia"] .footer-brand,
+[data-base-mode="sepia"] .nav-brand {
+  color: color-mix(in srgb, var(--text-primary) 78%, #8a5a2b);
+}
+[data-base-mode="light"] .floatnav-logo-smart,
+[data-base-mode="light"] .footer-brand,
+[data-base-mode="light"] .nav-brand {
+  color: var(--text-primary);
+}
+/* The raster-plate invert filter no longer applies to the smart mark
+   (it double-flips the currentColor fill); scope it to raster imgs only. */
+[data-base-mode="light"] .floatnav-logo:not(.floatnav-logo-smart),
+[data-base-mode="sepia"] .floatnav-logo:not(.floatnav-logo-smart) {
+  filter: invert(1);
+}
+[data-base-mode="light"] .floatnav-logo-smart,
+[data-base-mode="sepia"] .floatnav-logo-smart {
+  filter: none;
+}

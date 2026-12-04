@@ -821,6 +821,24 @@ pub(super) fn check_update_displays(all: &Vec<Display>) {
     let _ = update_sync_displays(all);
 }
 
+/// Applies the Choshi hardware-ID anchors to the published list, so a newly
+/// attached monitor appends instead of moving the tablet's index. Identity
+/// whenever the wired link has not enabled anchoring.
+fn anchored_displays(all: &[Display]) -> Vec<&Display> {
+    #[cfg(windows)]
+    {
+        let names: Vec<String> = all.iter().map(|display| display.name()).collect();
+        choshi_core::display_lock::anchor_order(&names)
+            .into_iter()
+            .filter_map(|index| all.get(index))
+            .collect()
+    }
+    #[cfg(not(windows))]
+    {
+        all.iter().collect()
+    }
+}
+
 /// Whether there is a compositor on this seat worth asking. `get_displays()` does not cache
 /// its failure, so where there is none it re-probes every call for an answer that cannot
 /// change any caller's outcome. Last in the `&&` chain, so it never runs first on a poll.
@@ -847,8 +865,8 @@ pub(super) fn update_sync_displays(all: &Vec<Display>) -> Vec<DisplayInfo> {
         && crate::is_server()
         && wayland_has_compositor()
         && scrap::wayland::display::get_displays().displays.len() > 1;
-    let displays = all
-        .iter()
+    let displays = anchored_displays(all)
+        .into_iter()
         .map(|d| {
             let display_name = d.name();
             #[allow(unused_assignments)]

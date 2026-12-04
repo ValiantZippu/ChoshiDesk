@@ -833,5 +833,14 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("Keyboard mode", "حالت صفحه کلید"),
         ("Enable Unicode input", "فعال‌سازی ورودی Unicode"),
         ("unicode-input-tip", "متن Unicode ارسال‌شده توسط ابزارهایی مانند KeePassXC Auto-Type را دریافت می‌کند. به منبع ورودی 1 نیاز دارد."),
+        ("Black", "مشکی"),
+        ("Gray", "خاکستری"),
+        ("Sepia", "سپیا"),
+        ("Shader", ""),
+        ("Sharpness", ""),
+        ("Contrast", ""),
+        ("Black floor", ""),
+        ("Gamma", ""),
+        ("Saturation", ""),
     ].iter().cloned().collect();
 }

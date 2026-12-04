@@ -18,6 +18,7 @@ import '../../models/platform_model.dart';
 import '../../models/shortcut_model.dart';
 import '../../models/state_model.dart';
 import '../common/widgets/keyboard_shortcuts/shortcut_utils.dart';
+import 'choshi_express_input.dart';
 import 'input_modifier_utils.dart';
 import 'local_flutter_shortcuts.dart';
 import 'relative_mouse_model.dart';
@@ -369,8 +370,10 @@ class InputModel {
               !model.isViewCamera) {
             _sideButtonDownModels[mb] = model;
             // Fire-and-forget to avoid blocking the platform channel handler.
-            unawaited(model._sendMouseUnchecked(type, mb).catchError((Object e) {
-              debugPrint('[InputModel] failed to send side button $type for $mb: $e');
+            unawaited(
+                model._sendMouseUnchecked(type, mb).catchError((Object e) {
+              debugPrint(
+                  '[InputModel] failed to send side button $type for $mb: $e');
             }));
           }
         } else {
@@ -380,8 +383,10 @@ class InputModel {
           // release always goes through even if permissions changed.
           final model = _sideButtonDownModels.remove(mb);
           if (model != null) {
-            unawaited(model._sendMouseUnchecked(type, mb).catchError((Object e) {
-              debugPrint('[InputModel] failed to send side button $type for $mb: $e');
+            unawaited(
+                model._sendMouseUnchecked(type, mb).catchError((Object e) {
+              debugPrint(
+                  '[InputModel] failed to send side button $type for $mb: $e');
             }));
           }
         }
@@ -939,6 +944,27 @@ class InputModel {
       _releaseTrackedShiftKeyEventIfNeeded();
     }
 
+    // A physical keyboard on the tablet's USB-C hub is injected as real
+    // Windows scan codes while the express lane is live. The control channel
+    // would put it behind the video queue.
+    if (isMobile &&
+        keyboardPerm &&
+        ChoshiExpressInput.active &&
+        ChoshiExpressInput.handlesKey(e.physicalKey.usbHidUsage)) {
+      if (e is KeyRepeatEvent) {
+        // Windows autorepeats an injected keydown; forwarding the repeats
+        // again would multiply them.
+        return KeyEventResult.handled;
+      }
+      if ((e is KeyDownEvent || e is KeyUpEvent) &&
+          ChoshiExpressInput.key(
+            usbHidUsage: e.physicalKey.usbHidUsage,
+            down: e is KeyDownEvent,
+          )) {
+        return KeyEventResult.handled;
+      }
+    }
+
     final isDesktopAndMapMode =
         isDesktop || (isWebDesktop && keyboardMode == kKeyMapMode);
     if (isMobileAndMapMode || isDesktopAndMapMode) {
@@ -958,7 +984,8 @@ class InputModel {
           e is KeyDownEvent || e is KeyRepeatEvent,
           iosCapsLock);
     } else {
-      if (!isWeb && _tryDispatchFlutterShortcut(e)) return KeyEventResult.handled;
+      if (!isWeb && _tryDispatchFlutterShortcut(e))
+        return KeyEventResult.handled;
       _restoreFlutterShortcutModifiers(e, mapMode: false);
       _trackFlutterShortcutKey(e.physicalKey, e.logicalKey,
           down: e is KeyDownEvent, up: e is KeyUpEvent);
@@ -1080,7 +1107,8 @@ class InputModel {
           downOrUp: false,
         ));
       } else {
-        final label = physicalKeyMap[entry.value.usbHidUsage] ?? entry.key.keyLabel;
+        final label =
+            physicalKeyMap[entry.value.usbHidUsage] ?? entry.key.keyLabel;
         releases.add(bind.sessionInputKey(
           sessionId: sessionId,
           name: label,
@@ -1172,7 +1200,8 @@ class InputModel {
     final pressed = raw
         ? RawKeyboard.instance.physicalKeysPressed
         : HardwareKeyboard.instance.physicalKeysPressed;
-    if (!_localFlutterShortcuts.resumeModifiersAfterViewOnly(incoming, pressed)) {
+    if (!_localFlutterShortcuts.resumeModifiersAfterViewOnly(
+        incoming, pressed)) {
       return;
     }
     ctrl = pressed.contains(PhysicalKeyboardKey.controlLeft) ||
@@ -1194,7 +1223,8 @@ class InputModel {
     }
   }
 
-  void _restoreRawFlutterShortcutModifiers(RawKeyEvent e, {bool mapMode = true}) {
+  void _restoreRawFlutterShortcutModifiers(RawKeyEvent e,
+      {bool mapMode = true}) {
     final keys = _localFlutterShortcuts.takeRawModifiersToRestore(
         e, RawKeyboard.instance.physicalKeysPressed);
     if (!mapMode) return;
@@ -1604,6 +1634,10 @@ class InputModel {
   void onPointHoverImage(PointerHoverEvent e) {
     _stopFling = true;
     if (isViewOnly && !showMyCursor) return;
+    if (ChoshiExpressInput.active && _isPenKind(e.kind)) {
+      _choshiPenEvent(e, hover: true);
+      return;
+    }
     if (e.kind != ui.PointerDeviceKind.mouse) return;
 
     // May fix https://github.com/rustdesk/rustdesk/issues/13009
@@ -1836,6 +1870,16 @@ class InputModel {
     _windowRect = null;
     if (isViewOnly && !showMyCursor) return;
     if (isViewCamera) return;
+    if (ChoshiExpressInput.active) {
+      if (_isPenKind(e.kind)) {
+        _choshiPenEvent(e, down: true);
+        return;
+      }
+      if (e.kind == ui.PointerDeviceKind.touch) {
+        _choshiTouchEvent(e, down: true);
+        return;
+      }
+    }
 
     // Track mouse down events for duplicate detection on iOS.
     final nowMs = DateTime.now().millisecondsSinceEpoch;
@@ -1877,6 +1921,16 @@ class InputModel {
     if (isDesktop) _queryOtherWindowCoords = false;
     if (isViewOnly && !showMyCursor) return;
     if (isViewCamera) return;
+    if (ChoshiExpressInput.active) {
+      if (_isPenKind(e.kind)) {
+        _choshiPenEvent(e, up: true);
+        return;
+      }
+      if (e.kind == ui.PointerDeviceKind.touch) {
+        _choshiTouchEvent(e, up: true);
+        return;
+      }
+    }
 
     if (_relativeMouse.enabled.value) {
       _relativeMouse.updatePointerRegionTopLeftGlobal(e);
@@ -1899,6 +1953,16 @@ class InputModel {
   void onPointMoveImage(PointerMoveEvent e) {
     if (isViewOnly && !showMyCursor) return;
     if (isViewCamera) return;
+    if (ChoshiExpressInput.active) {
+      if (_isPenKind(e.kind)) {
+        _choshiPenEvent(e);
+        return;
+      }
+      if (e.kind == ui.PointerDeviceKind.touch) {
+        _choshiTouchEvent(e);
+        return;
+      }
+    }
     if (e.kind != ui.PointerDeviceKind.mouse) return;
 
     if (_relativeMouse.enabled.value) {
@@ -1917,6 +1981,59 @@ class InputModel {
         handleMouse(_getMouseEvent(e, _kMouseEventMove), canvasPosition,
             edgeScroll: useEdgeScroll);
       }
+    }
+  }
+
+  static bool _isPenKind(ui.PointerDeviceKind kind) =>
+      kind == ui.PointerDeviceKind.stylus ||
+      kind == ui.PointerDeviceKind.invertedStylus;
+
+  /// Maps a pointer to desktop pixels and returns it, or null when it is
+  /// outside the remote display.
+  Point? _choshiRemotePoint(PointerEvent e) {
+    final canvasPosition = _pointerPositionForRemoteCanvas(e);
+    return handlePointerDevicePos(kPointerEventKindTouch, canvasPosition.dx,
+        max(0.0, canvasPosition.dy), false, kMouseEventTypeDefault);
+  }
+
+  void _choshiPenEvent(PointerEvent e,
+      {bool down = false, bool up = false, bool hover = false}) {
+    final pos = _choshiRemotePoint(e);
+    if (pos == null) return;
+    ChoshiExpressInput.pen(
+      x: pos.x.toDouble(),
+      y: pos.y.toDouble(),
+      pressure: hover ? 0.0 : e.pressure,
+      tiltX: e.tilt * cos(e.orientation),
+      tiltY: e.tilt * sin(e.orientation),
+      flutterButtons: e.buttons,
+      down: down,
+      up: up,
+      hover: hover,
+      inverted: e.kind == ui.PointerDeviceKind.invertedStylus,
+    );
+  }
+
+  void _choshiTouchEvent(PointerEvent e, {bool down = false, bool up = false}) {
+    final pos = _choshiRemotePoint(e);
+    if (pos == null) return;
+    ChoshiExpressInput.touch(
+      pointerId: e.pointer & 0xFF,
+      x: pos.x.toDouble(),
+      y: pos.y.toDouble(),
+      pressure: e.pressure,
+      down: down,
+      up: up,
+    );
+  }
+
+  /// Releases a cancelled contact so Windows does not keep a finger down.
+  void onPointCancelImage(PointerCancelEvent e) {
+    if (!ChoshiExpressInput.active) return;
+    if (e.kind == ui.PointerDeviceKind.touch) {
+      _choshiTouchEvent(e, up: true);
+    } else if (_isPenKind(e.kind)) {
+      _choshiPenEvent(e, up: true);
     }
   }
 
@@ -1976,9 +2093,14 @@ class InputModel {
     if (isViewOnly) return;
     if (isViewCamera) return;
     if (e is PointerScrollEvent) {
+      if (ChoshiExpressInput.active) {
+        ChoshiExpressInput.wheel(dx: e.scrollDelta.dx, dy: e.scrollDelta.dy);
+        return;
+      }
       final rawDx = e.scrollDelta.dx;
       final rawDy = e.scrollDelta.dy;
-      final dominantDelta = rawDx.abs() > rawDy.abs() ? rawDx.abs() : rawDy.abs();
+      final dominantDelta =
+          rawDx.abs() > rawDy.abs() ? rawDx.abs() : rawDy.abs();
       final isSmooth = dominantDelta < 1;
       final nowUs = DateTime.now().microsecondsSinceEpoch;
       final dtUs = _lastWheelTsUs == 0 ? 0 : nowUs - _lastWheelTsUs;
@@ -2190,6 +2312,15 @@ class InputModel {
     if (pos == null) {
       return null;
     }
+    if (ChoshiExpressInput.active) {
+      ChoshiExpressInput.mouse(
+        x: pos.x.toDouble(),
+        y: pos.y.toDouble(),
+        flutterButtons: buttons is int ? buttons : 0,
+        down: type == kMouseEventTypeDown,
+        up: type == kMouseEventTypeUp,
+      );
+    }
     if (isMatchingMouseUp) {
       _pressedMouseButtons &= ~buttons;
     }
@@ -2229,7 +2360,7 @@ class InputModel {
   }) {
     final evtToPeer = processEventToPeer(evt, offset,
         onExit: onExit, moveCanvas: moveCanvas, edgeScroll: edgeScroll);
-    if (evtToPeer != null) {
+    if (evtToPeer != null && !ChoshiExpressInput.active) {
       bind.sessionSendMouse(
           sessionId: sessionId, msg: json.encode(modify(evtToPeer)));
     }

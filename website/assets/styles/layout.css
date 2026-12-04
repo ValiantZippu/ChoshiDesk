@@ -1,0 +1,1227 @@
+/* ============================================================
+   CHOSHIDESK — Layout
+   The content frame and page furniture. The site's navigation is
+   the floating bar (see slides.css) — there is no docked sidebar,
+   so this file only styles the content column.
+   ============================================================ */
+
+body {
+  background-image:
+    radial-gradient(1200px 800px at 80% -10%, var(--accent-glow) 0%, transparent 60%),
+    radial-gradient(1000px 700px at -10% 110%, var(--accent-secondary-glow) 0%, transparent 55%);
+  background-attachment: fixed;
+}
+
+/* --- Viewport edge fades ---
+   Content dissolves into the void at the top (under the floating
+   topbar) and at the bottom — no hard clip lines where the panel or
+   page ends. Two fixed veils painted on body; content scrolls under
+   them. pointer-events none, they are pure atmosphere. */
+body::before,
+body::after {
+  content: "";
+  position: fixed;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+  z-index: 60;
+}
+body::before {
+  top: 0;
+  height: 96px;
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--bg) 92%, transparent),
+    color-mix(in srgb, var(--bg) 55%, transparent) 45%,
+    transparent
+  );
+}
+body::after {
+  bottom: 0;
+  height: 88px;
+  background: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--bg) 90%, transparent),
+    color-mix(in srgb, var(--bg) 45%, transparent) 50%,
+    transparent
+  );
+}
+
+.app-window {
+  display: grid;
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: var(--panel-gap);
+  padding: var(--content-padding);
+  min-height: 100dvh;
+  max-width: 1680px;
+  margin: 0 auto;
+}
+
+/* --- Content panel --- */
+.content-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--gradient-surface);
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+  transition: background-color var(--duration-slow) var(--ease-out);
+}
+
+/* --- Main scroll area --- */
+.content-main {
+  flex: 1;
+  padding: var(--space-8);
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+.content-main.is-fullwidth { max-width: 1440px; }
+
+/* --- Footer: the faded horizon ---
+   No section feel at all: no top border, no panel background — the page
+   just keeps going and the links float up out of the fade. */
+.content-footer {
+  border-top: 0;
+  /* Horizon breathing room without the retired veil: enough top space
+     for the ghost mark to sink, not a 200px dead zone. */
+  padding: 120px var(--space-8) var(--space-8);
+  background: transparent;
+}
+
+.site-footer-horizon {
+  position: relative;
+  overflow: clip;
+}
+.footer-veil {
+  /* Retired: an absolutely-positioned full-size veil paints OVER the
+     non-positioned grid (solid bg from 46% down), swallowing the links.
+     The page and footer share the same background, so there is no hard
+     edge to melt — the ghost mark + generous padding ARE the horizon. */
+  display: none;
+}
+.footer-ghost-mark {
+  position: absolute;
+  right: clamp(-40px, -2vw, 20px);
+  bottom: -0.42em;
+  font-size: clamp(220px, 30vw, 480px);
+  line-height: 1;
+  color: var(--text-primary);
+  opacity: 0.035;
+  pointer-events: none;
+  user-select: none;
+  mask-image: linear-gradient(to bottom, black 30%, transparent 92%);
+  -webkit-mask-image: linear-gradient(to bottom, black 30%, transparent 92%);
+}
+.footer-social {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-4) 0;
+}
+/* Quiet brand row: icon + label, no pill chrome — identity color on
+   hover only. Feels like part of the page, not a cluster of buttons. */
+.footer-social a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  transition: color var(--duration-base) var(--ease-out);
+}
+.footer-social a:hover {
+  transform: none;
+  box-shadow: none;
+  color: var(--text-primary);
+}
+.footer-social a.footer-social-github:hover { color: #f2f2f2; }
+.footer-social a.footer-social-rss:hover { color: #f26522; }
+.footer-social a.footer-social-changelog:hover,
+.footer-social a.footer-social-download:hover {
+  color: var(--accent);
+}
+.footer-social .icon { width: 16px; height: 16px; opacity: 0.75; }
+.footer-column a .icon {
+  width: 12px;
+  height: 12px;
+  margin-right: 6px;
+  opacity: 0.6;
+  vertical-align: -1px;
+}
+
+.footer-grid {
+  display: grid;
+  /* Brand + Product + Documents + Project + Community — one row, no
+     lonely corner panel. */
+  grid-template-columns: 1.6fr repeat(4, 1fr);
+  gap: var(--space-8);
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+.footer-brand-mark {
+  width: 34px;
+  height: 27px;
+  color: var(--text-primary);
+  margin-bottom: var(--space-2);
+}
+
+.footer-brand p { color: var(--text-secondary); font-size: var(--text-sm); }
+
+.footer-column h4 {
+  font-size: var(--text-sm);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-label);
+  color: var(--text-muted);
+  margin-bottom: var(--space-4);
+}
+
+.footer-column ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.footer-column li { margin-bottom: var(--space-2); }
+
+.footer-column a {
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.footer-column a:hover { color: var(--accent); text-decoration: none; }
+
+.footer-bottom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+  max-width: 1100px;
+  margin: var(--space-8) auto 0;
+  padding-top: var(--space-6);
+  border-top: 0; /* no separator — the footer is the page fading, not a section */
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.footer-bottom .lang-ja { color: var(--text-muted); }
+
+/* ============================================================
+   Responsive (mobile-first degradation)
+   ============================================================ */
+
+@media (max-width: 1024px) {
+  :root { --sidebar-width: 228px; }
+
+  .footer-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .footer-brand { grid-column: 1 / -1; }
+}
+
+@media (max-width: 720px) {
+  .footer-grid { grid-template-columns: repeat(2, 1fr); }
+}
+
+@media (max-width: 900px) {
+  .app-window {
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--space-3);
+    gap: var(--space-3);
+  }
+
+  .content-panel {
+    border-radius: var(--radius-lg);
+    min-height: calc(100dvh - (var(--space-3) * 2));
+  }
+
+  .content-main { padding: var(--space-6) var(--space-5); }
+
+  .content-footer { padding: var(--space-8) var(--space-5) var(--space-6); }
+}
+
+@media (max-width: 560px) {
+  .footer-grid { grid-template-columns: 1fr; }
+  .footer-brand { grid-column: auto; }
+}
+
+
+/* ============================================================
+   Docs gallery — category cards on the Documentation hub.
+   ============================================================ */
+
+.docs-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: var(--space-4);
+}
+
+.docs-gallery-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  text-decoration: none;
+  transition: transform var(--duration-base) var(--ease-out),
+    border-color var(--duration-base) var(--ease-out),
+    box-shadow var(--duration-base) var(--ease-out);
+}
+
+.docs-gallery-card:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
+  box-shadow: var(--shadow-card);
+  text-decoration: none;
+}
+
+.docs-gallery-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-label);
+  color: var(--text-muted);
+}
+
+.docs-gallery-arrow {
+  width: 14px;
+  height: 14px;
+  transition: transform var(--duration-base) var(--ease-out);
+}
+
+.docs-gallery-card:hover .docs-gallery-arrow { transform: translateX(3px); }
+
+.docs-gallery-title {
+  font-size: var(--text-lg);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.docs-gallery-desc {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+.docs-gallery-pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: var(--space-2);
+}
+
+.docs-gallery-chip {
+  padding: 3px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--white-hover);
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+}
+
+.docs-gallery-chip.is-more {
+  color: var(--text-muted);
+  border-style: dashed;
+}
+
+/* --- Hub controls: search + tag filter chips above the gallery --- */
+.docs-hub-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-6);
+}
+
+.docs-hub-controls .search-bar { flex: 1 1 320px; min-width: 260px; max-width: 560px; }
+
+/* The live "n of m shown" status: a compact chip that fits the row —
+   never an unstyled paragraph wrapping over the search bar. */
+.docs-hub-controls .filter-status {
+  margin: 0;
+  padding: 4px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--surface) 55%, transparent);
+  font-size: var(--text-xs);
+  line-height: 1.4;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.docs-hub-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* ============================================================
+   Documentation layout (inside the content panel)
+   ============================================================ */
+
+.docs-layout {
+  display: grid;
+  /* 300px: at 260px the tree labels + count badges truncated hard
+     ("Design & Brand…"). The extra 40px fits the longest labels. */
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: var(--space-8);
+  align-items: start;
+}
+
+.docs-sidebar {
+  position: sticky;
+  top: calc(var(--topbar-height) + var(--space-8));
+  max-height: calc(100dvh - var(--topbar-height) - (var(--space-8) * 2));
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  padding-right: var(--space-3);
+  scrollbar-gutter: stable;
+  max-width: 100%;
+}
+
+.docs-sidebar-title {
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-label);
+  color: var(--text-muted);
+  margin: var(--space-5) 0 var(--space-3);
+}
+
+.docs-sidebar-title:first-child { margin-top: 0; }
+
+/* Library switcher: Documentation / Wiki / Q&A in one sidebar. */
+.docs-libraries {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  margin-bottom: var(--space-2);
+}
+
+.docs-lib {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 8px;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.docs-lib .icon { width: 13px; height: 13px; }
+
+.docs-lib:hover {
+  color: var(--text-primary);
+  background: var(--white-hover);
+  text-decoration: none;
+}
+
+.docs-lib.is-active {
+  color: var(--text-primary);
+  background: var(--white-hover);
+  font-weight: 600;
+}
+
+/* Notion-style hover: a collapsed section's list peeks open on hover.
+   Clicking still pins it (the <details open> attribute). */
+.docs-section:not([open]) > .docs-list {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  overflow: hidden;
+  margin: 0;
+  transition: grid-template-rows var(--duration-slow) var(--ease-luxe),
+    opacity var(--duration-base) var(--ease-out);
+}
+
+.docs-section:not([open]):hover > .docs-list {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  margin: var(--space-1) 0 var(--space-2);
+}
+
+.docs-section:not([open]) > .docs-list > li {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.docs-section {
+  border: none;
+  background: none;
+  border-radius: 0;
+  padding: 0;
+  margin-bottom: var(--space-1);
+}
+
+.docs-section-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--text-secondary);
+  cursor: pointer;
+  list-style: none;
+}
+
+.docs-section-title::-webkit-details-marker { display: none; }
+
+.docs-section-title::before {
+  content: "";
+  width: 0;
+  height: 0;
+  border-left: 5px solid var(--text-muted);
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  transition: transform var(--duration-base) var(--ease-out);
+}
+
+.docs-section[open] > .docs-section-title::before {
+  transform: rotate(90deg);
+}
+
+.docs-section-title:hover {
+  color: var(--text-primary);
+  background: var(--white-hover);
+}
+
+.docs-count {
+  margin-left: auto;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.docs-list {
+  list-style: none;
+  margin: var(--space-1) 0 var(--space-2);
+  padding: 0 0 0 var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.docs-link {
+  display: block;
+  padding: 6px var(--space-3);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  border-left: 2px solid transparent;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.docs-link:hover {
+  color: var(--text-primary);
+  background: var(--white-hover);
+  text-decoration: none;
+}
+
+.docs-link.is-active {
+  color: var(--text-primary);
+  background: var(--white-hover);
+  border-left-color: var(--accent);
+}
+
+/* On article pages the sidebar is a quiet map, not a second TOC — the
+   dot rail already lists the open document's sections. Kill the nested
+   page-children trees entirely. */
+.docs-page-children { display: none; }
+
+.docs-sidebar-footer {
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+}
+
+/* ============================================================
+   Unified Documents tree — one sidebar for Documentation, Wiki,
+   Guides, Q&A and Project. Branches are <details>: the active one
+   is pinned open; hovering any other quietly reveals its contents
+   (Notion-style peek) without stealing the click.
+   ============================================================ */
+
+.docs-sidebar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-3);
+}
+
+.docs-sidebar-home {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  transition: color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
+}
+
+.docs-sidebar-home:hover {
+  color: var(--text-primary);
+  background: var(--white-hover);
+}
+
+.docs-branch {
+  margin-bottom: 2px;
+}
+
+.docs-branch-head {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  padding: 0 var(--space-3) 0 0;
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  transition: background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+/* Category name navigates; the chevron button pins open/closed. */
+.docs-branch-link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 1;
+  min-width: 0;
+  padding: 7px var(--space-3);
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
+  text-decoration: none;
+  transition: background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.docs-branch-link:hover {
+  color: var(--text-primary);
+  background: var(--white-hover);
+  text-decoration: none;
+}
+
+.docs-branch-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.docs-sidebar-head { min-width: 0; }
+
+.docs-sidebar-head .docs-sidebar-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.docs-branch-link .icon { width: 15px; height: 15px; color: var(--text-muted); flex-shrink: 0; }
+
+.docs-branch-link:hover .icon,
+.docs-branch-link.is-active .icon { color: var(--accent); }
+
+.docs-branch-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  transition: background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.docs-branch-toggle:hover {
+  color: var(--text-primary);
+  background: var(--white-hover);
+}
+
+.docs-branch-head::-webkit-details-marker { display: none; }
+
+.docs-branch-head:hover {
+  color: var(--text-primary);
+  background: var(--white-hover);
+}
+
+.docs-branch-chevron {
+  margin-left: auto;
+  width: 13px !important;
+  height: 13px !important;
+  transition: transform var(--duration-base) var(--ease-out);
+}
+
+.docs-branch[open] > .docs-branch-head .docs-branch-chevron {
+  transform: rotate(90deg);
+}
+
+.docs-branch.is-open > .docs-branch-head {
+  color: var(--text-primary);
+}
+
+.docs-branch.is-open > .docs-branch-head .icon:first-child { color: var(--accent); }
+
+/* Peek body: collapses via grid-rows so hover previews animate. The
+   single inner wrapper is the tracked grid row; links indent below. */
+.docs-branch-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  overflow: hidden;
+  transition: grid-template-rows var(--duration-base) var(--ease-luxe),
+    opacity var(--duration-base) var(--ease-out);
+}
+
+.docs-branch[open] .docs-branch-body,
+.docs-branch:not([open]):hover .docs-branch-body,
+.docs-branch:not([open]):focus-within .docs-branch-body {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.docs-branch-body-inner {
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  /* True tree: a connector rail drops from the category head to the
+     last child — the classic file-tree guide line. */
+  position: relative;
+  margin-left: 22px;
+  padding-left: 10px;
+}
+
+.docs-branch-body-inner::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 4px;
+  bottom: 10px;
+  width: 1.5px;
+  border-radius: 2px;
+  background: linear-gradient(to bottom,
+    color-mix(in srgb, var(--border) 90%, transparent),
+    color-mix(in srgb, var(--border) 25%, transparent));
+  pointer-events: none;
+}
+
+/* Each child gets a horizontal twig from the rail to its label. */
+.docs-branch-body .docs-link {
+  position: relative;
+  margin-left: 0;
+}
+
+.docs-branch-body .docs-link::before {
+  content: "";
+  position: absolute;
+  left: -10px;
+  top: 50%;
+  width: 7px;
+  height: 1.5px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--border) 70%, transparent);
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.docs-branch-body .docs-link:hover::before,
+.docs-branch-body .docs-link.is-active::before {
+  background: var(--accent);
+}
+
+.docs-branch-body .docs-link {
+  margin-left: 0;
+}
+
+/* ---- Sub-sub-category tree: page groups inside a section ----
+   A second rail branches off the section twig; each page gets its own
+   twig, and the current page's h2 children nest a third level deep. */
+.docs-link-group {
+  min-width: 0;
+}
+.docs-link-group-head {
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+}
+.docs-link-group-head::-webkit-details-marker { display: none; }
+.docs-group-chevron {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  margin-left: -2px;
+  color: var(--text-muted);
+  transition: rotate var(--duration-fast) var(--ease-out);
+}
+.docs-link-group[open] > .docs-link-group-head .docs-group-chevron { rotate: 90deg; }
+.docs-link-group-body {
+  position: relative;
+  margin-left: 13px;
+  padding-left: 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.docs-link-group-body::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 2px;
+  bottom: 8px;
+  width: 1.5px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--border) 60%, transparent);
+  pointer-events: none;
+}
+.docs-link-page {
+  position: relative;
+  padding: 4px var(--space-3);
+}
+.docs-link-page::before {
+  content: "";
+  position: absolute;
+  left: -9px;
+  top: 50%;
+  width: 6px;
+  height: 1.5px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--border) 70%, transparent);
+}
+.docs-link-page:hover::before,
+.docs-link-page.is-active::before { background: var(--accent); }
+.docs-link-page.is-active {
+  color: var(--text-primary);
+  background: var(--white-hover);
+}
+.docs-page-children {
+  position: relative;
+  margin-left: 12px;
+  padding-left: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-bottom: 3px;
+}
+.docs-page-children::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 6px;
+  width: 1.5px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+  pointer-events: none;
+}
+.docs-link-child {
+  position: relative;
+  padding: 3px var(--space-3);
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  border-radius: var(--radius-sm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
+}
+.docs-link-child::before {
+  content: "";
+  position: absolute;
+  left: -8px;
+  top: 50%;
+  width: 5px;
+  height: 1.5px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--border) 60%, transparent);
+}
+.docs-link-child:hover {
+  color: var(--text-primary);
+  background: var(--white-hover);
+}
+.docs-link-child:hover::before { background: var(--accent); }
+
+/* Child rows carry their label in a span so a long heading ellipsizes
+   instead of being guillotined by the row's overflow clip. */
+.docs-link-child > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.docs-link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 5px var(--space-3);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  border-left: 2px solid transparent;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  max-width: 100%;
+  width: fit-content;
+  transition: background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+/* The column flex context lets links claim intrinsic width; clamp it. */
+.docs-branch-body-inner > .docs-link {
+  width: 100%;
+}
+
+/* Links shrink instead of stretching the sidebar horizontally. */
+/* Sidebar search: a quiet field that opens the topbar palette scoped to
+   the documentation libraries. */
+.docs-tree-search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  margin-bottom: var(--space-4);
+  padding: 8px var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--surface-elevated) 55%, transparent);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--text-xs);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
+}
+.docs-tree-search:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  color: var(--text-secondary);
+}
+.docs-tree-search .icon { width: 15px; height: 15px; flex: none; }
+.docs-tree-search span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.docs-tree-search kbd {
+  font-size: 10px;
+  padding: 1px 5px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text-muted);
+  background: var(--white-hover);
+}
+
+/* Palette pin buttons — hover-reveal on recent/pinned rows */
+.palette-pin {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin-left: auto;
+  flex: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-luxe);
+}
+.palette-result:hover .palette-pin,
+.palette-pin.is-pinned { opacity: 1; }
+.palette-pin:hover {
+  color: var(--accent);
+  background: var(--accent-soft);
+  transform: scale(1.08);
+}
+.palette-pin.is-pinned { color: var(--accent); }
+.palette-pin .icon { width: 14px; height: 14px; }
+
+/* Palette scope chip — shows when the palette is opened scoped.
+   Flat squared chip (site vocabulary — never an oval). */
+.palette-scope-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  max-width: 46%;
+  padding: 3px 10px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--text-xs);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: filter var(--duration-fast) var(--ease-out);
+}
+.palette-scope-chip:hover { filter: brightness(1.1); }
+.palette-scope-chip .icon { width: 13px; height: 13px; flex: none; }
+
+/* Documentation hub hero — the changelog-style panel: rounded surface,
+   compact castle at the right edge, copy breathing left. */
+.docs-hub-hero {
+  position: relative;
+  overflow: clip;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background:
+    radial-gradient(60% 90% at 100% 0%, var(--accent-glow, rgba(255,255,255,0.05)) 0%, transparent 70%),
+    var(--surface);
+  padding: clamp(var(--space-8), 5vw, var(--space-10)) var(--space-6);
+  margin-bottom: var(--space-6);
+}
+.docs-hub-hero-art {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(46%, 470px);
+  pointer-events: none;
+}
+.docs-hub-hero-art .hero-arch {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  /* Fill the panel's height: the hub hero is short (kicker + h1 + lead),
+     so a 520px cap left the castle a squashed speck in the corner. */
+  height: 100%;
+  margin: 0;
+  -webkit-mask-image: linear-gradient(to right, transparent 0, black 45%);
+  mask-image: linear-gradient(to right, transparent 0, black 45%);
+}
+.docs-hub-hero-art .hero-arch::before { display: none; }
+.docs-hub-hero-art .hero-arch img { object-position: 90% 50%; }
+.docs-hub-hero .slide-kicker,
+.docs-hub-hero h1,
+.docs-hub-hero .docs-article-lead {
+  position: relative;
+  z-index: 1;
+  max-width: min(56%, 52ch);
+}
+
+/* Hub search: the kbd affordance inside the box. */
+.docs-search-kbd {
+  margin-left: auto;
+  flex: none;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 1px 7px;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  transition: color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
+}
+.docs-search-kbd:hover {
+  color: var(--text-primary);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+}
+
+.docs-tree,
+.docs-branch,
+.docs-branch-body-inner {
+  min-width: 0;
+}
+
+.docs-link > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.docs-link .icon { width: 13px; height: 13px; color: var(--text-muted); flex-shrink: 0; }
+
+.docs-link > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.docs-link:hover {
+  color: var(--text-primary);
+  background: var(--white-hover);
+  text-decoration: none;
+}
+
+.docs-link.is-active {
+  color: var(--text-primary);
+  background: var(--white-hover);
+  border-left-color: var(--accent);
+  font-weight: 500;
+}
+
+.docs-count {
+  margin-left: auto;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.docs-sidebar-footer {
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+}
+
+.docs-sidebar-footer .docs-link { white-space: normal; }
+
+.docs-article-header {
+  margin-bottom: var(--space-8);
+}
+
+.docs-article-lead {
+  font-size: var(--text-lg);
+  color: var(--text-secondary);
+  margin: var(--space-3) 0 0;
+}
+
+.faq-category-title {
+  font-size: var(--text-xl);
+  margin: var(--space-8) 0 var(--space-3);
+}
+
+.docs-article {
+  min-width: 0;
+  max-width: 860px;
+}
+
+@media (max-width: 1024px) {
+  .docs-layout { grid-template-columns: 1fr; }
+
+  .docs-sidebar {
+    position: static;
+    max-height: none;
+    overflow: visible;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: var(--space-4);
+    margin-bottom: var(--space-6);
+  }
+}
+
+/* ============================================================
+   Scroll deck — the bottom companion to the dot rail.
+   Live % readout, Top/Middle/Bottom jumps, search, pins.
+   Appears after you leave the top of a scrollable page.
+   ============================================================ */
+.scroll-deck {
+  position: fixed;
+  left: 50%;
+  bottom: var(--space-4);
+  translate: -50% 0;
+  z-index: 66;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: var(--glass-sheen), var(--glass-chrome-body);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  box-shadow: var(--shadow-float), var(--glass-rim);
+  opacity: 0;
+  translate: -50% 12px;
+  pointer-events: none;
+  transition: opacity var(--duration-slow) var(--ease-out),
+    translate var(--duration-slow) var(--ease-luxe);
+}
+.scroll-deck.is-active {
+  opacity: 1;
+  translate: -50% 0;
+  pointer-events: auto;
+}
+.deck-readout {
+  min-width: 44px;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.deck-readout small {
+  font-size: 10px;
+  color: var(--text-muted);
+  margin-left: 1px;
+}
+.deck-jump {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
+}
+.deck-jump:hover {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.deck-jump .icon { width: 15px; height: 15px; }
+.deck-sep {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: var(--border);
+}
+.deck-pins { display: flex; align-items: center; gap: 2px; }
+.deck-pin {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
+}
+.deck-pin:hover { background: var(--accent-soft); }
+.deck-pin .icon { width: 14px; height: 14px; }
+
+@media (max-width: 720px) {
+  .scroll-deck { display: none; }
+}

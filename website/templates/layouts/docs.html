@@ -1,0 +1,81 @@
+{# Documents hub — shared layout for Documentation, Wiki, Guides, Q&A and
+   Project pages. One persistent sidebar tree (partials/docs-tree.html) with
+   hover-expand branches; article pane with breadcrumbs and prev/next. #}
+{% extends "base.html" %}
+
+{% block main_class %}is-fullwidth{% endblock %}
+
+{% block content %}
+<div class="docs-layout">
+  <aside class="docs-sidebar" aria-label="Documents">
+    <div class="docs-sidebar-head">
+      <span class="docs-sidebar-title">Documents</span>
+      <a class="docs-sidebar-home" href="{{ basePath }}" data-tooltip="Back to home">
+        <svg class="icon" aria-hidden="true"><use href="#icon-arrow-left"/></svg>
+      </a>
+    </div>
+
+    {% include "partials/docs-tree.html" %}
+
+    <div class="docs-sidebar-footer">
+      <a class="docs-link" href="{{ site.repository }}/tree/develop/website/content/docs" target="_blank" rel="noopener">
+        <svg class="icon" aria-hidden="true"><use href="#icon-github"/></svg>
+        <span>Source repository</span>
+      </a>
+    </div>
+  </aside>
+
+  <article class="docs-article prose">
+    {% if breadcrumbs %}
+    <nav aria-label="Breadcrumb">
+      <ol class="breadcrumbs">
+        {% for crumb in breadcrumbs %}
+        <li>
+          {% if crumb.url %}
+          <a href="{{ basePath }}{{ crumb.url.lstrip('/') }}">{{ crumb.title }}</a>
+          {% else %}
+          <span class="current">{{ crumb.title }}</span>
+          {% endif %}
+          {% if not loop.last %}<span class="breadcrumb-sep" aria-hidden="true">/</span>{% endif %}
+        </li>
+        {% endfor %}
+      </ol>
+    </nav>
+    {% endif %}
+
+    {% if not hide_title %}
+    <header class="docs-article-header">
+      <h1>{{ page_title }}</h1>
+      {% if page_description %}
+      <p class="docs-article-lead">{{ page_description }}</p>
+      {% endif %}
+      {% if source_path %}
+      <a class="prose-edit-link" href="{{ site.repository }}/blob/develop/{{ source_path }}" target="_blank" rel="noopener">
+        <svg class="icon" aria-hidden="true"><use href="#icon-edit"/></svg>
+        Edit this page on GitHub
+      </a>
+      {% endif %}
+    </header>
+    {% endif %}
+
+    {{ content_html | safe }}
+
+    {% if prev or next_page %}
+    <nav class="pagination" aria-label="Pagination">
+      {% if prev %}
+      <a class="pagination-link" href="{{ basePath }}{{ prev.url.lstrip('/') }}">
+        <span class="pagination-label">Previous</span>
+        <span class="pagination-title">{{ prev.title }}</span>
+      </a>
+      {% else %}<span></span>{% endif %}
+      {% if next_page %}
+      <a class="pagination-link pagination-next" href="{{ basePath }}{{ next_page.url.lstrip('/') }}">
+        <span class="pagination-label">Next</span>
+        <span class="pagination-title">{{ next_page.title }}</span>
+      </a>
+      {% endif %}
+    </nav>
+    {% endif %}
+  </article>
+</div>
+{% endblock %}

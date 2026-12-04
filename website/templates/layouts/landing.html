@@ -1,0 +1,481 @@
+{# Landing page — immersive slide shell.
+
+   THE homepage: the product story told as full-viewport scroll-snapping
+   slides. Hero (desk diorama + download deck) → the link → the two lanes →
+   six chapters (Link / Display / Ink / Latency / Sound / System) → closer.
+
+   Sets data-shell="immersive" so base.html swaps the docked sidebar/topbar
+   for the floating site bar (partials/floatnav.html) and loads slides.css +
+   slides.js. Each <section class="slide"> is a full-viewport screen that
+   scroll-snaps; the rail on the right jumps non-linearly between them. #}
+{% extends "base.html" %}
+
+{% block title %}{{ site.name }} — your tablet, wired to your desk{% endblock %}
+{% block description %}Turn an Android tablet into a wired second screen for Windows. One USB-C cable, native pen pressure and tilt, ten-point touch, no accounts and no cloud.{% endblock %}
+
+{% block shell_mode %}immersive{% endblock %}
+{% block body_class %}is-immersive{% endblock %}
+{% block main_class %}is-fullwidth{% endblock %}
+
+{% block head_extra %}
+<link rel="stylesheet" href="{{ basePath }}assets/styles/landing.css?v={{ assetQuery }}" />
+{% endblock %}
+
+{% block content %}
+
+<div class="slides">
+
+{# ============================ 1 · Hero ============================ #}
+<section class="slide slide-hero" data-slide data-label="ChoshiDesk">
+  <div class="slide-inner">
+    <header class="cl-hero slide-hero home-hero" data-arch-scene>
+      <div class="cl-hero-art" aria-hidden="true">
+        {% set arch_class = "is-desk" %}
+        {% include "partials/hero-arch.html" %}
+      </div>
+      <div class="hero-copy">
+      <span class="product-hero-mark brand-ink" aria-hidden="true"></span>
+      <span class="slide-kicker">{{ homepage.hero.kicker if homepage and homepage.hero else "A second screen you can draw on" }}</span>
+
+      <h1 class="hero-title">{{ homepage.hero.title if homepage and homepage.hero else "Your tablet," }}<br /><em>{{ homepage.hero.titleAccent if homepage and homepage.hero else "wired to your desk." }}</em></h1>
+
+      <p class="hero-lead">
+        {{ homepage.hero.lead if homepage and homepage.hero else "ChoshiDesk turns an Android tablet into a real extended display for Windows — over one USB-C cable, with pen pressure, tilt and ten-point touch arriving as native Windows Ink." }}
+      </p>
+
+      <div class="hero-badges">
+        <span class="badge badge-secondary">AGPL-3.0 · open source</span>
+        <span class="badge badge-accent">v{{ site.version }}</span>
+        <a class="badge badge-muted hero-platform" href="{{ basePath }}download/" data-os="windows" data-tooltip="Windows — x86_64, portable and installed">
+          <svg class="icon icon-solid" aria-hidden="true"><use href="#icon-windows"/></svg>Windows
+        </a>
+        <a class="badge badge-muted hero-platform" href="{{ basePath }}download/" data-os="android" data-tooltip="Android — arm64-v8a / armeabi-v7a">
+          <svg class="icon icon-solid" aria-hidden="true"><use href="#icon-android"/></svg>Android
+        </a>
+      </div>
+
+      <div class="hero-actions">
+        <a class="btn btn-primary btn-lg" href="{{ basePath }}download/" data-dl-label>
+          <svg class="icon" aria-hidden="true"><use href="#icon-download"/></svg>
+          <span>Download ChoshiDesk</span>
+        </a>
+        <a class="btn btn-ghost btn-lg" href="#link" data-slide-jump="The link">
+          <svg class="icon" aria-hidden="true"><use href="#icon-bolt"/></svg>
+          How the link works
+        </a>
+      </div>
+
+      <div class="hero-meta">
+        <a href="{{ site.repository }}" target="_blank" rel="noopener">Open source on GitHub</a>
+        <span>&middot;</span>
+        <a href="{{ basePath }}docs/">Documentation</a>
+        <span>&middot;</span>
+        <a href="{{ basePath }}install/">Installation guide</a>
+      </div>
+      </div>
+
+      {% if homepage and homepage.marquee %}
+      <div class="marquee home-marquee">
+        <div class="marquee-viewport">
+          <div class="marquee-track">
+            {% for item in homepage.marquee %}
+            <span class="badge badge-muted marquee-item" data-marquee-tip>{{ item }}</span>
+            {% endfor %}
+            {% for item in homepage.marquee %}
+            <span class="badge badge-muted marquee-item" data-marquee-tip>{{ item }}</span>
+            {% endfor %}
+          </div>
+        </div>
+        <div class="marquee-pop" data-marquee-pop hidden></div>
+      </div>
+      {% endif %}
+    </header>
+  </div>
+
+  <button class="slide-cue" type="button" data-slide-next>
+    Scroll
+    <svg class="icon" aria-hidden="true"><use href="#icon-arrow-down"/></svg>
+  </button>
+</section>
+
+{# ============================ 2 · The link ============================ #}
+<section class="slide is-tall" data-slide data-label="The link">
+  <div class="slide-inner">
+    <div class="section-header reveal">
+      <span class="slide-kicker">One window</span>
+      <h2 class="slide-title">The link, before anything else.</h2>
+      <p class="slide-lead">
+        ChoshiDesk's home screen is the cable: who is attached, how fast the
+        port really negotiates, and whether the pen and the display are live.
+        No pairing dialog, no account, no cloud relay — just adb over the wire.
+      </p>
+    </div>
+
+    <div class="landing-showcase reveal">
+      <div class="app-frame">
+        <div class="app-frame-bar">
+          <span class="app-frame-dot" aria-hidden="true"></span>
+          <span class="app-frame-dot" aria-hidden="true"></span>
+          <span class="app-frame-dot" aria-hidden="true"></span>
+          <span class="app-frame-path">choshi · Link</span>
+        </div>
+        <div class="app-frame-body">
+          <div class="app-frame-sidebar">
+            <div class="app-frame-brand"><span class="brand-ink" aria-hidden="true"></span><span class="app-frame-brand-sub">CHOSHIDESK</span></div>
+            <div class="app-frame-nav-item is-active">Link</div>
+            <div class="app-frame-nav-item">Display</div>
+            <div class="app-frame-nav-item">Pen &amp; touch</div>
+            <div class="app-frame-nav-item">Audio</div>
+            <div class="app-frame-nav-spacer"></div>
+            <div class="app-frame-nav-item is-muted">Settings</div>
+          </div>
+          <div class="app-frame-main">
+            <div class="app-frame-kicker">LINK &mdash; CONNECTED</div>
+            <div class="app-frame-stats">
+              <div class="app-frame-stat"><span class="app-frame-stat-value">USB 3.1</span><span class="app-frame-stat-label">Cable</span></div>
+              <div class="app-frame-stat"><span class="app-frame-stat-value">55</span><span class="app-frame-stat-label">Mbps ceiling</span></div>
+              <div class="app-frame-stat"><span class="app-frame-stat-value">42</span><span class="app-frame-stat-label">ms round trip</span></div>
+              <div class="app-frame-stat"><span class="app-frame-stat-value">4096</span><span class="app-frame-stat-label">Pressure levels</span></div>
+            </div>
+            <div class="app-frame-kanji-row">
+              <div class="app-frame-kanji-card">
+                <span class="app-frame-kanji">澄</span>
+                <span class="app-frame-kanji-reading">LINK</span>
+                <span class="app-frame-kanji-meaning">forwarded</span>
+              </div>
+              <div class="app-frame-kanji-card">
+                <span class="app-frame-kanji">視</span>
+                <span class="app-frame-kanji-reading">DISPLAY</span>
+                <span class="app-frame-kanji-meaning">2560 &times; 1600</span>
+              </div>
+              <div class="app-frame-kanji-card">
+                <span class="app-frame-kanji">筆</span>
+                <span class="app-frame-kanji-reading">INK</span>
+                <span class="app-frame-kanji-meaning">pen + 10 touch</span>
+              </div>
+            </div>
+            <div class="app-frame-decks">
+              <div class="app-frame-deck"><span class="app-frame-deck-name">Bulk lane &mdash; video &amp; audio</span><span class="app-frame-deck-count">21.4 Mbps</span></div>
+              <div class="app-frame-deck"><span class="app-frame-deck-name">Express lane &mdash; input</span><span class="app-frame-deck-count">20 B / packet</span></div>
+              <div class="app-frame-deck"><span class="app-frame-deck-name">Device watcher</span><span class="app-frame-deck-count">every 500 ms</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+{# ============================ 3 · One system ============================ #}
+<section class="slide" data-slide data-label="Two lanes">
+  <div class="slide-inner">
+    <div class="section-header reveal">
+      <span class="slide-kicker">One cable, two lanes</span>
+      <h2 class="slide-title">Bulk and express, never mixed.</h2>
+      <p class="slide-lead">
+        Video and audio are large, forgiving and buffered. Input is tiny,
+        timing-critical and never queues behind a keyframe. ChoshiDesk runs
+        them on two adb forwards and keeps the input path at TCP_NODELAY.
+      </p>
+    </div>
+
+    <div class="ecosystem reveal" aria-label="The ChoshiDesk link path">
+      <span class="ecosystem-node"><svg class="icon" aria-hidden="true"><use href="#icon-mobile"/></svg>Tablet</span>
+      <span class="ecosystem-arrow" aria-hidden="true"></span>
+      <span class="ecosystem-node"><svg class="icon" aria-hidden="true"><use href="#icon-bolt"/></svg>adb forward</span>
+      <span class="ecosystem-arrow" aria-hidden="true"></span>
+      <span class="ecosystem-node"><svg class="icon" aria-hidden="true"><use href="#icon-layers"/></svg>Bulk lane</span>
+      <span class="ecosystem-node"><svg class="icon" aria-hidden="true"><use href="#icon-zap"/></svg>Express lane</span>
+      <span class="ecosystem-arrow" aria-hidden="true"></span>
+      <span class="ecosystem-node"><svg class="icon" aria-hidden="true"><use href="#icon-monitor"/></svg>Windows</span>
+    </div>
+
+    <div class="slide-grid cols-3 reveal" style="margin-top: var(--space-8)">
+      <div class="feature-card" data-spotlight>
+        <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-layers"/></svg></div>
+        <h3>A lane for pixels</h3>
+        <p>Video and audio ride one buffered stream, so a burst never starves the codec and a dropped frame never delays a click.</p>
+      </div>
+      <div class="feature-card" data-spotlight>
+        <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-zap"/></svg></div>
+        <h3>A lane for the pen</h3>
+        <p>Pointer, touch and stylus samples travel as fixed 20-byte packets on a second forward with Nagle disabled — one write, one event.</p>
+      </div>
+      <div class="feature-card" data-spotlight>
+        <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-sync"/></svg></div>
+        <h3>Forward, then clean up</h3>
+        <p>Forwards are installed on attach and removed on exit, so ADB and MTP keep working exactly as they did before.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+{# ============================ 4 · Chapter 01 — Link ============================ #}
+<section class="slide is-tall" data-slide data-label="Wiring">
+  <div class="slide-inner">
+    <section class="chapter slide-chapter" id="link">
+      <span class="chapter-ghost" data-kanji="繋" aria-hidden="true">繋</span>
+      <header class="chapter-head">
+        <span class="chapter-kicker">Chapter 01 &mdash; Wiring</span>
+        <h2>One cable.<br />No negotiation.</h2>
+        <p>You plug the tablet in and the link comes up. ChoshiDesk inspects the
+        USB node behind the port, installs the two forwards it needs, and
+        watches for the tablet leaving so it can repair the state by itself.</p>
+      </header>
+      <div class="feature-grid">
+        <div class="feature-card" data-spotlight>
+          <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-bolt"/></svg></div>
+          <h3>Real port speed</h3>
+          <p>The USB node is queried through hub IOCTLs, so a USB 2.0 cable is reported as USB 2.0 — not guessed from a bus number.</p>
+        </div>
+        <div class="feature-card" data-spotlight>
+          <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-mobile"/></svg></div>
+          <h3>adb as transport</h3>
+          <p>No proprietary daemon on the tablet: the stock adb server, an authorised device and two forwards are the whole link.</p>
+        </div>
+        <div class="feature-card" data-spotlight>
+          <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-sync"/></svg></div>
+          <h3>Self-healing forwards</h3>
+          <p>A 500 ms watcher notices a re-plug and reinstalls both forwards, clearing stale mappings without touching your file transfer.</p>
+        </div>
+        <div class="feature-card" data-spotlight>
+          <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-shield"/></svg></div>
+          <h3>Nothing leaves the desk</h3>
+          <p>No rendezvous server, no relay, no internet requirement. The link is the cable, and the cable is local.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</section>
+
+{# ============================ 5 · Chapter 02 — Display ============================ #}
+<section class="slide is-tall" data-slide data-label="Display">
+  <div class="slide-inner">
+    <section class="chapter chapter-flip slide-chapter" id="display">
+      <span class="chapter-ghost" data-kanji="映" aria-hidden="true">映</span>
+      <header class="chapter-head">
+        <span class="chapter-kicker">Chapter 02 &mdash; Display</span>
+        <h2>A second monitor<br />Windows believes in.</h2>
+        <p>The tablet is not a window mirroring your desktop — it is a monitor
+        with its own EDID, resolution, refresh rate and DPI. Drag a window onto
+        it and Windows treats it like the panel it is.</p>
+      </header>
+      <div class="feature-grid">
+        <div class="feature-card" data-spotlight>
+          <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-monitor"/></svg></div>
+          <h3>Virtual display driver</h3>
+          <p>An IddCx driver enumerates the tablet as CHOSHI_VDD_01, so the display appears in Settings before the first frame arrives.</p>
+        </div>
+        <div class="feature-card" data-spotlight>
+          <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-layout"/></svg></div>
+          <h3>16:10 by default</h3>
+          <p>A persistent EDID advertises 2560 &times; 1600 at 60 Hz, with 120 Hz where the panel and the cable allow it. The Galaxy Tab S5e's panel is native at that mode.</p>
+        </div>
+        <div class="feature-card" data-spotlight>
+          <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-grid"/></svg></div>
+          <h3>Honest DPI</h3>
+          <p>Per-monitor scaling is reported to the shell, so windows on the tablet are sized like windows on the tablet — not stretched from the laptop.</p>
+        </div>
+        <div class="feature-card" data-spotlight>
+          <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-play"/></svg></div>
+          <h3>Cursor where you look</h3>
+          <p>The pointer is mapped to the virtual monitor's coordinate space, so pen and mouse land on the same pixel the compositor draws.</p>
+        </div>
+        <div class="feature-card" data-spotlight>
+          <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-eye"/></svg></div>
+          <h3>Tuned on the tablet</h3>
+          <p>A GLES 3.0 CAS / OLED pass runs on the decoded surface, with sharpness, contrast, black floor, gamma and saturation adjustable live from the session pill.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</section>
+
+{# ============================ 6 · Chapter 03 — Ink ============================ #}
+<section class="slide is-tall" data-slide data-label="Pen &amp; touch">
+  <div class="slide-inner">
+    <section class="chapter slide-chapter" id="ink">
+      <span class="chapter-ghost" data-kanji="筆" aria-hidden="true">筆</span>
+      <header class="chapter-head">
+        <span class="chapter-kicker">Chapter 03 &mdash; Pen &amp; touch</span>
+        <h2>A stylus is not<br />a mouse.</h2>
+        <p>Pressure, tilt, barrel and eraser arrive through synthetic pointer
+        devices, so OneNote, Photoshop and the Windows Ink workspace see a pen
+        — with all 4096 levels — instead of a pointer pretending to be one.</p>
+      </header>
+      <div class="feature-grid">
+        <div class="feature-card" data-spotlight>
+          <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-pen"/></svg></div>
+          <h3>Full pen state</h3>
+          <p>PT_PEN carries pressure, X and Y tilt, barrel button and eraser, injected with CreateSyntheticPointerDevice.</p>
+        </div>
+        <div class="feature-card" data-spotlight>
+          <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-grid"/></svg></div>
+          <h3>Ten-point touch</h3>
+          <p>A separate PT_TOUCH device reports up to ten contacts with per-contact pressure, so pinch and palm rejection behave.</p>
+        </div>
+        <div class="feature-card" data-spotlight>
+          <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-keyboard"/></svg></div>
+          <h3>HID passthrough</h3>
+          <p>When an app insists on raw HID, samples are forwarded through SendInput so the device arrives with its original report shape.</p>
+        </div>
+        <div class="feature-card" data-spotlight>
+          <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-clock"/></svg></div>
+          <h3>Timed to the sample</h3>
+          <p>Each packet keeps its tablet timestamp and is released in order, so strokes stay smooth instead of clumping into steps.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</section>
+
+{# ============================ 7 · Chapter 04 — Latency ============================ #}
+<section class="slide is-tall" data-slide data-label="Latency">
+  <div class="slide-inner">
+    <section class="chapter chapter-flip slide-chapter" id="latency">
+      <span class="chapter-ghost" data-kanji="速" aria-hidden="true">速</span>
+      <header class="chapter-head">
+        <span class="chapter-kicker">Chapter 04 &mdash; Latency</span>
+        <h2>The cable sets<br />the ceiling.</h2>
+        <p>A cheap cable negotiates USB 2.0 and quietly ruins the stream. The
+        encoder is told the measured ceiling — about 22 Mbps on USB 2.0, 55
+        Mbps and up on USB 3 — instead of discovering it through dropped frames.</p>
+      </header>
+      <div class="feature-grid">
+        <div class="feature-card" data-spotlight>
+          <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-chart"/></svg></div>
+          <h3>Telemetry, not guesswork</h3>
+          <p>The tablet acknowledges frames so the bitrate controller sees real delivery time, not just an empty encoder queue.</p>
+        </div>
+        <div class="feature-card" data-spotlight>
+          <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-zap"/></svg></div>
+          <h3>Input never waits</h3>
+          <p>The express lane keeps its own socket, so a saturated video stream cannot push a pen sample behind a keyframe.</p>
+        </div>
+        <div class="feature-card" data-spotlight>
+          <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-eye"/></svg></div>
+          <h3>Honest numbers</h3>
+          <p>Measured round trip and link ceiling are shown on the link screen, so a slow session is explainable instead of mysterious.</p>
+        </div>
+        <div class="feature-card" data-spotlight>
+          <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-bolt"/></svg></div>
+          <h3>Graceful degrade</h3>
+          <p>When the cable is the limit, resolution and frame rate step down first; the pen lane keeps its budget.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</section>
+
+{# ============================ 8 · Chapter 05 — Sound ============================ #}
+<section class="slide is-tall" data-slide data-label="Sound">
+  <div class="slide-inner">
+    <section class="chapter slide-chapter" id="sound">
+      <span class="chapter-ghost" data-kanji="音" aria-hidden="true">音</span>
+      <header class="chapter-head">
+        <span class="chapter-kicker">Chapter 05 &mdash; Sound</span>
+        <h2>The second screen<br />has a speaker.</h2>
+        <p>A second display without audio is half a desk. ChoshiDesk exposes a
+        render endpoint on the Windows side and sends 48 kHz stereo Opus on the
+        bulk lane, locked to the same clock as the video.</p>
+      </header>
+      <div class="feature-grid">
+        <div class="feature-card" data-spotlight>
+          <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-play"/></svg></div>
+          <h3>A real endpoint</h3>
+          <p>The tablet appears as an audio output device, so every application can route to it like any other speaker.</p>
+        </div>
+        <div class="feature-card" data-spotlight>
+          <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-clock"/></svg></div>
+          <h3>One clock</h3>
+          <p>Audio and video share a timeline, so lip sync survives a bitrate drop and recovers without a manual resync.</p>
+        </div>
+        <div class="feature-card" data-spotlight>
+          <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-layers"/></svg></div>
+          <h3>Opus, stereo, 48 kHz</h3>
+          <p>Small enough for a USB 2.0 cable, clean enough for a meeting, and encoded on the same lane as the video.</p>
+        </div>
+        <div class="feature-card" data-spotlight>
+          <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-settings"/></svg></div>
+          <h3>Mute by default</h3>
+          <p>Nothing is captured from the tablet's microphone. The link carries output only unless you explicitly enable the reverse path.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</section>
+
+{# ============================ 9 · Chapter 06 — The system ============================ #}
+<section class="slide is-tall" data-slide data-label="System">
+  <div class="slide-inner">
+    <section class="chapter chapter-flip slide-chapter" id="customization">
+      <span class="chapter-ghost" data-kanji="和" aria-hidden="true">和</span>
+      <header class="chapter-head">
+        <span class="chapter-kicker">Chapter 06 &mdash; The system</span>
+        <h2>Yours to shape.<br />Yours to keep.</h2>
+        <p>Black, Gray, Light and Sepia — four monochrome worlds, one typeface,
+        no accent wheel. Chiru carries Latin and Japanese in a single family,
+        and the same tokens drive this site and the client.</p>
+      </header>
+      <div class="feature-grid">
+        <div class="feature-card" data-spotlight>
+          <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-palette"/></svg></div>
+          <h3>Four themes</h3>
+          <p>AMOLED black for the desk at night, gray for daylight, light for a bright room, sepia for reading — defined once.</p>
+        </div>
+        <div class="feature-card" data-spotlight>
+          <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-font"/></svg></div>
+          <h3>One face</h3>
+          <p>Chiru, a warm hand-drawn family that covers Latin, kana and kanji without a second fallback font.</p>
+        </div>
+        <div class="feature-card" data-spotlight>
+          <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-scale"/></svg></div>
+          <h3>AGPL-3.0</h3>
+          <p>A cleanroom AGPL-3.0 fork with the licence intact. The whole client, the whole link, forever.</p>
+        </div>
+        <div class="feature-card" data-spotlight>
+          <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-monitor"/></svg></div>
+          <h3>Two targets, done well</h3>
+          <p>Windows x86_64 and Android arm64-v8a / armeabi-v7a. No platform list to maintain, no lowest common denominator.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</section>
+
+{# ============================ 10 · Closing ============================ #}
+<section class="slide slide-close" data-slide data-label="Download">
+  <div class="slide-inner">
+    <span class="hero-close-mark brand-ink" aria-hidden="true"></span>
+
+    <h2 class="slide-title" style="margin-top: var(--space-6)">Ready to plug in?</h2>
+    <p class="slide-lead" style="margin-inline: auto">
+      Free, open source, offline by construction — download ChoshiDesk, plug the cable in, and the tablet becomes your second screen.
+    </p>
+
+    <div class="close-stats" aria-label="ChoshiDesk by the numbers">
+      <div class="close-stat"><span class="close-stat-num">20 B</span><span class="close-stat-label">per input packet</span></div>
+      <div class="close-stat"><span class="close-stat-num">4096</span><span class="close-stat-label">pressure levels</span></div>
+      <div class="close-stat"><span class="close-stat-num">0</span><span class="close-stat-label">accounts required</span></div>
+      <div class="close-stat"><span class="close-stat-num">100%</span><span class="close-stat-label">on the wire, not the cloud</span></div>
+    </div>
+
+    <div class="hero-actions">
+      <a class="btn btn-primary btn-lg" href="{{ basePath }}download/" data-dl-label>
+        <svg class="icon" aria-hidden="true"><use href="#icon-download"/></svg>
+        <span>Download ChoshiDesk</span>
+      </a>
+      <a class="btn btn-ghost btn-lg" href="{{ basePath }}docs/">
+        <svg class="icon" aria-hidden="true"><use href="#icon-book"/></svg>
+        Read the docs
+      </a>
+    </div>
+  </div>
+</section>
+
+</div>
+
+{# Section rail — populated by slides.js from the slides above. #}
+<div class="slide-rail" data-slide-rail role="navigation" aria-label="Page sections"></div>
+
+{% endblock %}

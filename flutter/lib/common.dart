@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_hbb/common/choshi_links.dart';
 import 'package:flutter_hbb/common/formatter/id_formatter.dart';
 import 'package:flutter_hbb/desktop/widgets/refresh_wrapper.dart';
 import 'package:flutter_hbb/desktop/widgets/tabbar_widget.dart';
@@ -29,6 +30,7 @@ import 'package:window_manager/window_manager.dart';
 import 'package:window_size/window_size.dart' as window_size;
 
 import '../consts.dart';
+import 'common/choshi_theme.dart';
 import 'common/widgets/overlay.dart';
 import 'mobile/pages/file_manager_page.dart';
 import 'mobile/pages/remote_page.dart';
@@ -174,7 +176,7 @@ class ColorThemeExtension extends ThemeExtension<ColorThemeExtension> {
     drag_indicator: Colors.grey[800],
     shadow: Colors.black,
     errorBannerBg: Color(0xFFFDEEEB),
-    me: Colors.green,
+    me: Color(0xFF5E5E5E),
     toastBg: Colors.black.withOpacity(0.6),
     toastText: Colors.white,
     divider: Colors.black38,
@@ -188,7 +190,7 @@ class ColorThemeExtension extends ThemeExtension<ColorThemeExtension> {
     drag_indicator: Colors.grey,
     shadow: Colors.grey,
     errorBannerBg: Color(0xFF470F2D),
-    me: Colors.greenAccent,
+    me: Color(0xFFB4B4B4),
     toastBg: Colors.white.withOpacity(0.6),
     toastText: Colors.black,
     divider: Colors.white38,
@@ -249,16 +251,19 @@ class MyTheme {
   MyTheme._();
 
   static const Color grayBg = Color(0xFFEFEFF2);
-  static const Color accent = Color(0xFF0071FF);
-  static const Color accent50 = Color(0x770071FF);
-  static const Color accent80 = Color(0xAA0071FF);
+  // One accent for every mode. The palette-driven Material components use the
+  // exact ink for the current theme; these constants stay a mid grey so they
+  // hold up on black, gray, light and sepia alike.
+  static const Color accent = Color(0xFF767676);
+  static const Color accent50 = Color(0x77767676);
+  static const Color accent80 = Color(0xAA767676);
   static const Color canvasColor = Color(0xFF212121);
   static const Color border = Color(0xFFCCCCCC);
-  static const Color idColor = Color(0xFF00B6F0);
+  static const Color idColor = Color(0xFF767676);
   static const Color darkGray = Color.fromARGB(255, 148, 148, 148);
-  static const Color cmIdColor = Color(0xFF21790B);
+  static const Color cmIdColor = Color(0xFF767676);
   static const Color dark = Colors.black87;
-  static const Color button = Color(0xFF2C8CFF);
+  static const Color button = Color(0xFF767676);
   static const Color hoverBorder = Color(0xFF999999);
 
   // ListTile
@@ -414,9 +419,9 @@ class MyTheme {
       labelColor: Colors.black87,
     ),
     tooltipTheme: tooltipTheme(),
-    splashColor: (isDesktop || isWebDesktop) ? Colors.transparent : null,
-    highlightColor: (isDesktop || isWebDesktop) ? Colors.transparent : null,
-    splashFactory: (isDesktop || isWebDesktop) ? NoSplash.splashFactory : null,
+    splashColor: Colors.transparent,
+    highlightColor: Colors.transparent,
+    splashFactory: NoSplash.splashFactory,
     textButtonTheme: (isDesktop || isWebDesktop)
         ? TextButtonThemeData(
             style: TextButton.styleFrom(
@@ -452,7 +457,7 @@ class MyTheme {
         style:
             MenuStyle(backgroundColor: MaterialStatePropertyAll(Colors.white))),
     colorScheme: ColorScheme.light(
-        primary: Colors.blue, secondary: accent, background: grayBg),
+        primary: accent, secondary: accent, background: grayBg),
     popupMenuTheme: PopupMenuThemeData(
         color: Colors.white,
         shape: RoundedRectangleBorder(
@@ -466,6 +471,7 @@ class MyTheme {
     extensions: <ThemeExtension<dynamic>>[
       ColorThemeExtension.light,
       TabbarTheme.light,
+      ChoshiPalette.light,
     ],
   );
   static ThemeData darkTheme = ThemeData(
@@ -515,9 +521,9 @@ class MyTheme {
       labelColor: Colors.white70,
     ),
     tooltipTheme: tooltipTheme(),
-    splashColor: (isDesktop || isWebDesktop) ? Colors.transparent : null,
-    highlightColor: (isDesktop || isWebDesktop) ? Colors.transparent : null,
-    splashFactory: (isDesktop || isWebDesktop) ? NoSplash.splashFactory : null,
+    splashColor: Colors.transparent,
+    highlightColor: Colors.transparent,
+    splashFactory: NoSplash.splashFactory,
     textButtonTheme: (isDesktop || isWebDesktop)
         ? TextButtonThemeData(
             style: TextButton.styleFrom(
@@ -560,7 +566,7 @@ class MyTheme {
         style: MenuStyle(
             backgroundColor: MaterialStatePropertyAll(Color(0xFF121212)))),
     colorScheme: ColorScheme.dark(
-      primary: Colors.blue,
+      primary: accent,
       secondary: accent,
       background: Color(0xFF24252B),
     ),
@@ -573,41 +579,132 @@ class MyTheme {
     extensions: <ThemeExtension<dynamic>>[
       ColorThemeExtension.dark,
       TabbarTheme.dark,
+      ChoshiPalette.oled,
     ],
   );
+
+  static final Map<ChoshiThemeMode, ThemeData> _themeCache = {};
+
+  /// The stored theme, resolving the legacy "follow system" value from the
+  /// platform brightness.
+  static ChoshiThemeMode get choshiMode => choshiModeFromStored(
+        bind.mainGetLocalOption(key: kCommConfKeyTheme),
+        WidgetsBinding.instance.platformDispatcher.platformBrightness,
+      );
+
+  /// Material theme for one of the four Choshi palettes. The base light/dark
+  /// theme keeps every component's shape and spacing; the palette overrides
+  /// the paper and the ink so the four modes actually read differently.
+  static ThemeData themeFor(ChoshiThemeMode mode) {
+    final cached = _themeCache[mode];
+    if (cached != null) return cached;
+    final palette = ChoshiPalette.forMode(mode);
+    final isDark = palette.mode.isDark;
+    final base = isDark ? darkTheme : lightTheme;
+    final scheme = base.colorScheme.copyWith(
+      brightness: isDark ? Brightness.dark : Brightness.light,
+      primary: palette.accent,
+      onPrimary: palette.onAccent,
+      secondary: palette.accent,
+      onSecondary: palette.onAccent,
+      background: palette.bg,
+      onBackground: palette.textPrimary,
+      surface: palette.surface,
+      onSurface: palette.textPrimary,
+    );
+    final theme = base.copyWith(
+      // ChoshiDesk has no Material ink: state changes are carried by the
+      // palette's inverted pills, not by a coloured ripple.
+      splashFactory: NoSplash.splashFactory,
+      colorScheme: scheme,
+      canvasColor: palette.surface,
+      cardColor: palette.surface,
+      scaffoldBackgroundColor: palette.bg,
+      dialogBackgroundColor: palette.surface,
+      dividerColor: palette.border,
+      hintColor: palette.textMuted,
+      hoverColor: palette.surfaceInteractive,
+      iconTheme: IconThemeData(color: palette.textSecondary),
+      primaryIconTheme: IconThemeData(color: palette.textSecondary),
+      textTheme: base.textTheme.apply(
+        bodyColor: palette.textPrimary,
+        displayColor: palette.textPrimary,
+      ),
+      inputDecorationTheme: base.inputDecorationTheme?.copyWith(
+        fillColor: palette.surfaceInteractive,
+        hintStyle: TextStyle(color: palette.textMuted),
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: palette.surface,
+        shape: base.popupMenuTheme.shape,
+      ),
+      menuBarTheme: MenuBarThemeData(
+        style: MenuStyle(
+          backgroundColor: MaterialStatePropertyAll(palette.surface),
+        ),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: palette.accent,
+          foregroundColor: palette.onAccent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(8.0),
+          ),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          backgroundColor: palette.surfaceInteractive,
+          foregroundColor: palette.textPrimary,
+          side: BorderSide(color: palette.border, width: 0.5),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(8.0),
+          ),
+        ),
+      ),
+      progressIndicatorTheme: ProgressIndicatorThemeData(color: palette.accent),
+      extensions: <ThemeExtension<dynamic>>[
+        base.extension<ColorThemeExtension>()!.copyWith(
+              border: palette.border,
+              highlight: palette.surfaceInteractive,
+              me: palette.accent,
+              divider: palette.textFaint,
+            ),
+        base.extension<TabbarTheme>()!,
+        palette,
+      ],
+    );
+    _themeCache[mode] = theme;
+    return theme;
+  }
+
+  /// Re-applies the stored palette to the running app without a restart.
+  static void applyStoredTheme() {
+    Get.changeThemeMode(ThemeMode.light);
+    Get.changeTheme(themeFor(choshiMode));
+  }
 
   static ThemeMode getThemeModePreference() {
     return themeModeFromString(bind.mainGetLocalOption(key: kCommConfKeyTheme));
   }
 
-  static Future<void> changeDarkMode(ThemeMode mode) async {
-    Get.changeThemeMode(mode);
+  static Future<void> changeChoshiMode(ChoshiThemeMode mode) async {
     if (desktopType == DesktopType.main || isAndroid || isIOS || isWeb) {
-      if (mode == ThemeMode.system) {
-        await bind.mainSetLocalOption(
-            key: kCommConfKeyTheme, value: defaultOptionTheme);
-      } else {
-        await bind.mainSetLocalOption(
-            key: kCommConfKeyTheme, value: mode.toShortString());
+      await bind.mainSetLocalOption(key: kCommConfKeyTheme, value: mode.id);
+      // The native side and the legacy Sciter window have no notion of the
+      // four palettes; broadcast the id and let Flutter windows resolve it.
+      if (!isWeb) {
+        await bind.mainChangeTheme(dark: mode.id);
       }
-      if (!isWeb) await bind.mainChangeTheme(dark: mode.toShortString());
       // Synchronize the window theme of the system.
       updateSystemWindowTheme();
     }
+    Get.changeThemeMode(ThemeMode.light);
+    Get.changeTheme(themeFor(mode));
   }
 
   static ThemeMode currentThemeMode() {
-    final preference = getThemeModePreference();
-    if (preference == ThemeMode.system) {
-      if (WidgetsBinding.instance.platformDispatcher.platformBrightness ==
-          Brightness.light) {
-        return ThemeMode.light;
-      } else {
-        return ThemeMode.dark;
-      }
-    } else {
-      return preference;
-    }
+    return choshiMode.isDark ? ThemeMode.dark : ThemeMode.light;
   }
 
   static ColorThemeExtension color(BuildContext context) {
@@ -621,8 +718,11 @@ class MyTheme {
   static ThemeMode themeModeFromString(String v) {
     switch (v) {
       case "light":
+      case "sepia":
         return ThemeMode.light;
       case "dark":
+      case "oled":
+      case "gray":
         return ThemeMode.dark;
       default:
         return ThemeMode.system;
@@ -1150,7 +1250,7 @@ Widget createDialogContent(String text) {
     spans.add(TextSpan(
       text: match.group(0) ?? '',
       style: const TextStyle(
-        color: Colors.blue,
+        color: MyTheme.accent,
         decoration: TextDecoration.underline,
       ),
       recognizer: TapGestureRecognizer()
@@ -1321,7 +1421,7 @@ Color? _msgboxColor(String type) {
   if (type.contains("error") || type == "re-input-password") {
     return Color(0xFFE04F5F);
   }
-  return Color(0xFF2C8CFF);
+  return MyTheme.accent;
 }
 
 Widget msgboxIcon(String type) {
@@ -2362,35 +2462,40 @@ bool handleUriLink({List<String>? cmdArgs, Uri? uri, String? uriString}) {
         Future.delayed(Duration.zero, () {
           rustDeskWinManager.newFileTransfer(id!,
               loginMethod: loginMethod,
-              password: password, forceRelay: forceRelay);
+              password: password,
+              forceRelay: forceRelay);
         });
         break;
       case UriLinkType.viewCamera:
         Future.delayed(Duration.zero, () {
           rustDeskWinManager.newViewCamera(id!,
               loginMethod: loginMethod,
-              password: password, forceRelay: forceRelay);
+              password: password,
+              forceRelay: forceRelay);
         });
         break;
       case UriLinkType.portForward:
         Future.delayed(Duration.zero, () {
           rustDeskWinManager.newPortForward(id!, false,
               loginMethod: loginMethod,
-              password: password, forceRelay: forceRelay);
+              password: password,
+              forceRelay: forceRelay);
         });
         break;
       case UriLinkType.rdp:
         Future.delayed(Duration.zero, () {
           rustDeskWinManager.newPortForward(id!, true,
               loginMethod: loginMethod,
-              password: password, forceRelay: forceRelay);
+              password: password,
+              forceRelay: forceRelay);
         });
         break;
       case UriLinkType.terminal:
         Future.delayed(Duration.zero, () {
           rustDeskWinManager.newTerminal(id!,
               loginMethod: loginMethod,
-              password: password, forceRelay: forceRelay);
+              password: password,
+              forceRelay: forceRelay);
         });
         break;
     }
@@ -2507,20 +2612,28 @@ List<String>? urlLinkToCmdArgs(Uri uri) {
     if (command == '--file-transfer') {
       connect(Get.context!, id,
           loginMethod: loginMethod,
-          isFileTransfer: true, forceRelay: forceRelay, password: password);
+          isFileTransfer: true,
+          forceRelay: forceRelay,
+          password: password);
     } else if (command == '--view-camera') {
       connect(Get.context!, id,
           loginMethod: loginMethod,
-          isViewCamera: true, forceRelay: forceRelay, password: password);
+          isViewCamera: true,
+          forceRelay: forceRelay,
+          password: password);
     } else if (command == '--terminal') {
       connect(Get.context!, id,
           loginMethod: loginMethod,
-          isTerminal: true, forceRelay: forceRelay, password: password);
+          isTerminal: true,
+          forceRelay: forceRelay,
+          password: password);
     } else if (command == '--terminal-admin') {
       setEnvTerminalAdmin();
       connect(Get.context!, id,
           loginMethod: loginMethod,
-          isTerminal: true, forceRelay: forceRelay, password: password);
+          isTerminal: true,
+          forceRelay: forceRelay,
+          password: password);
     } else {
       // Default to remote desktop for '--connect', '--play', or direct connection
       connect(Get.context!, id,
@@ -3778,7 +3891,7 @@ Widget loadPowered(BuildContext context) {
     cursor: SystemMouseCursors.click,
     child: GestureDetector(
       onTap: () {
-        launchUrl(Uri.parse('https://rustdesk.com'));
+        launchUrl(Uri.parse(ChoshiLinks.website));
       },
       child: Opacity(
           opacity: 0.5,

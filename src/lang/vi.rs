@@ -833,5 +833,14 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("Keyboard mode", "Chế độ bàn phím"),
         ("Enable Unicode input", "Bật đầu vào Unicode"),
         ("unicode-input-tip", "Thu nhận văn bản Unicode do các công cụ như KeePassXC Auto-Type gửi đến. Yêu cầu nguồn đầu vào 1."),
+        ("Black", "Đen"),
+        ("Gray", "Xám"),
+        ("Sepia", "Nâu đỏ"),
+        ("Shader", ""),
+        ("Sharpness", ""),
+        ("Contrast", ""),
+        ("Black floor", ""),
+        ("Gamma", ""),
+        ("Saturation", ""),
     ].iter().cloned().collect();
 }

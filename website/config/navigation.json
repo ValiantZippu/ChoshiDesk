@@ -1,0 +1,41 @@
+{
+  "comment": "Primary website navigation. Rendered in the floating site bar (partials/floatnav.html): the first five destinations are inline, everything else lives in the More menu, and the footer columns are generated from the same groups.",
+  "groups": [
+    {
+      "id": "product",
+      "title": "Product",
+      "icon": "layers",
+      "items": [
+        { "id": "home-features", "title": "Features", "url": "/", "icon": "layers" },
+        { "id": "roadmap", "title": "Roadmap", "url": "/roadmap/", "icon": "milestone" },
+        { "id": "download", "title": "Download", "url": "/download/", "icon": "download", "badge": "v0.1.0" },
+        { "id": "install", "title": "Install", "url": "/install/", "icon": "monitor" }
+      ]
+    },
+    {
+      "id": "docs",
+      "title": "Documents",
+      "icon": "book",
+      "items": [
+        { "id": "documentation", "title": "Documentation", "url": "/docs/", "icon": "file" },
+        { "id": "faq", "title": "Q&A", "url": "/faq/", "icon": "help" }
+      ]
+    },
+    {
+      "id": "project",
+      "title": "Project",
+      "icon": "users",
+      "items": [
+        { "id": "about", "title": "About", "url": "/about/", "icon": "users" },
+        { "id": "credits", "title": "Credits", "url": "/credits/", "icon": "heart" },
+        { "id": "license", "title": "License", "url": "/license/", "icon": "scale" },
+        { "id": "privacy", "title": "Privacy", "url": "/privacy/", "icon": "lock" }
+      ]
+    }
+  ],
+  "external": [
+    { "id": "github", "title": "GitHub", "url": "https://github.com/ValiantZippu/ChoshiDesk", "icon": "github" },
+    { "id": "releases", "title": "Releases", "url": "https://github.com/ValiantZippu/ChoshiDesk/releases", "icon": "tag" },
+    { "id": "issues", "title": "Issues", "url": "https://github.com/ValiantZippu/ChoshiDesk/issues", "icon": "chat" }
+  ]
+}

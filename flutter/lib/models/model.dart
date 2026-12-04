@@ -14,6 +14,7 @@ import 'package:flutter_hbb/common/widgets/peers_view.dart';
 import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/models/ab_model.dart';
 import 'package:flutter_hbb/models/chat_model.dart';
+import 'package:flutter_hbb/models/choshi_shader_model.dart';
 import 'package:flutter_hbb/models/cm_file_model.dart';
 import 'package:flutter_hbb/models/file_model.dart';
 import 'package:flutter_hbb/models/group_model.dart';
@@ -4047,6 +4048,7 @@ class FFI {
 
   late final SessionID sessionId;
   late final ImageModel imageModel; // session
+  late final ChoshiShaderModel choshiShaderModel; // session
   late final FfiModel ffiModel; // session
   late final CursorModel cursorModel; // session
   late final CanvasModel canvasModel; // session
@@ -4077,6 +4079,7 @@ class FFI {
   FFI(SessionID? sId) {
     sessionId = sId ?? (isDesktop ? Uuid().v4obj() : _constSessionId);
     imageModel = ImageModel(WeakReference(this));
+    choshiShaderModel = ChoshiShaderModel();
     ffiModel = FfiModel(WeakReference(this));
     cursorModel = CursorModel(WeakReference(this));
     canvasModel = CanvasModel(WeakReference(this));
@@ -4108,6 +4111,9 @@ class FFI {
 
   /// Mobile reuse FFI
   void mobileReset() {
+    if (isAndroid) {
+      unawaited(choshiShaderModel.stop());
+    }
     ffiModel.resetRestartReconnectState();
     ffiModel.waitForFirstImage.value = true;
     ffiModel.isRefreshing = false;
@@ -4330,6 +4336,7 @@ class FFI {
   }
 
   Future<void> onEvent2UIRgba() async {
+    _ensureChoshiVideo();
     if (ffiModel.waitForImageDialogShow.isTrue) {
       ffiModel.waitForImageDialogShow.value = false;
       ffiModel.waitForImageTimer?.cancel();
@@ -4351,6 +4358,30 @@ class FFI {
         _applyPendingMonitorRestore();
       }
     }
+  }
+
+  void _ensureChoshiVideo() {
+    if (!isAndroid) return;
+    if (connType != ConnType.defaultConn) {
+      if (choshiShaderModel.started) {
+        unawaited(choshiShaderModel.stop());
+      }
+      return;
+    }
+    if (ffiModel.pi.displays.isEmpty) return;
+    final current = ffiModel.pi.currentDisplay;
+    if (current < 0 || current == kAllDisplayValue) {
+      if (choshiShaderModel.started) {
+        unawaited(choshiShaderModel.stop());
+      }
+      return;
+    }
+    final rect = ffiModel.pi.getDisplayRect(current);
+    unawaited(choshiShaderModel.start(
+      display: current,
+      width: rect?.width.toInt() ?? 0,
+      height: rect?.height.toInt() ?? 0,
+    ));
   }
 
   void _applyPendingMonitorRestore() {
@@ -4387,6 +4418,9 @@ class FFI {
     closed = true;
     if (isWeb) {
       platformFFI.clearVideoFrameCallback();
+    }
+    if (isAndroid) {
+      unawaited(choshiShaderModel.stop());
     }
     chatModel.close();
     // Close all terminal models

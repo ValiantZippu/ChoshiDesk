@@ -1,0 +1,1399 @@
+
+<!DOCTYPE html>
+
+<html lang="en" data-base-path="/ChoshiDesk/" data-base-mode="oled" data-accent="monochrome" data-topbar-pos="top" data-shell="immersive">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ChoshiDesk — your tablet, wired to your desk</title>
+  <meta name="description" content="Turn an Android tablet into a wired second screen for Windows. One USB-C cable, native pen pressure and tilt, ten-point touch, no accounts and no cloud." />
+  <meta name="generator" content="ChoshiDesk website builder" />
+  <meta name="build-id" content="1796410886" />
+
+  
+  <meta name="keywords" content="choshidesk, second screen, extended display, android tablet, usb display, adb, windows ink, stylus, pen pressure, low latency, offline, open source, pen display" />
+  
+
+  <link rel="canonical" href="https://valiantzippu.github.io/ChoshiDesk/" />
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="ChoshiDesk" />
+  <meta property="og:title" content="ChoshiDesk — your tablet, wired to your desk" />
+  <meta property="og:description" content="Turn an Android tablet into a wired second screen for Windows. One USB-C cable, native pen pressure and tilt, ten-point touch, no accounts and no cloud." />
+  <meta property="og:url" content="https://valiantzippu.github.io/ChoshiDesk/" />
+  <meta property="og:image" content="https://valiantzippu.github.io/ChoshiDesk/assets/images/og-cover.svg" />
+
+  <!-- Twitter -->
+  <meta name="twitter:card" content="summary_large_image" />
+  
+  <meta name="twitter:title" content="ChoshiDesk — your tablet, wired to your desk" />
+  <meta name="twitter:description" content="Turn an Android tablet into a wired second screen for Windows. One USB-C cable, native pen pressure and tilt, ten-point touch, no accounts and no cloud." />
+  <meta name="twitter:image" content="https://valiantzippu.github.io/ChoshiDesk/assets/images/og-cover.svg" />
+
+  <!-- Icons: the desktop mark ships as SVG and is copied to favicon.svg by
+       the build, so no raster brand pipeline is required. -->
+  <link rel="icon" href="/ChoshiDesk/assets/images/favicon.svg" type="image/svg+xml" />
+  <link rel="icon" href="/ChoshiDesk/assets/images/favicon-32x32.png" sizes="32x32" type="image/png" />
+  <link rel="apple-touch-icon" href="/ChoshiDesk/assets/images/apple-touch-icon.png" />
+
+  <!-- Structured data -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "ChoshiDesk (澄視デスク)",
+    "alternateName": "澄視デスク",
+    "applicationCategory": "UtilitiesApplication",
+    "operatingSystem": "Windows, Android",
+    "description": "ChoshiDesk turns an Android tablet into a wired, pen-accurate second screen for Windows. One USB-C cable, no accounts, no cloud \u2014 every frame and every stylus sample stays on your desk.",
+    "url": "https://valiantzippu.github.io/ChoshiDesk",
+    "softwareVersion": "0.1.0",
+    "license": "https://www.gnu.org/licenses/agpl-3.0.html",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+  }
+  </script>
+
+  <!-- Fonts: Chiru is bundled (assets/fonts/chirufont.ttf) and declared in
+       tokens.css; only the mono face is fetched, with a system fallback. -->
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&display=swap" />
+
+  <!-- Styles -->
+  <link rel="stylesheet" href="/ChoshiDesk/assets/styles/tokens.css?v=1796410886" />
+  <link rel="stylesheet" href="/ChoshiDesk/assets/styles/themes.css?v=1796410886" />
+  <link rel="stylesheet" href="/ChoshiDesk/assets/styles/base.css?v=1796410886" />
+  <link rel="stylesheet" href="/ChoshiDesk/assets/styles/layout.css?v=1796410886" />
+  <link rel="stylesheet" href="/ChoshiDesk/assets/styles/components.css?v=1796410886" />
+  <link rel="stylesheet" href="/ChoshiDesk/assets/styles/search-refine.css?v=1796410886" />
+  
+  <link rel="stylesheet" href="/ChoshiDesk/assets/styles/slides.css?v=1796410886" />
+  <link rel="stylesheet" href="/ChoshiDesk/assets/styles/prose.css?v=1796410886" />
+  <link rel="stylesheet" href="/ChoshiDesk/assets/styles/animations.css?v=1796410886" />
+  <link rel="stylesheet" href="/ChoshiDesk/assets/styles/utilities.css?v=1796410886" />
+
+  <!-- Apply persisted theme before first paint (no flash of the wrong theme) -->
+  <script>
+    (function () {
+      try {
+        var theme = JSON.parse(localStorage.getItem("choshi:theme"));
+        var root = document.documentElement;
+        if (theme && theme.baseMode) {
+          root.dataset.baseMode = theme.baseMode;
+          root.dataset.accent = theme.accent || "monochrome";
+          root.dataset.glass = theme.glass ? "true" : "false";
+        } else {
+          root.dataset.baseMode =
+            window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "oled";
+          root.dataset.accent = "monochrome";
+        }
+      } catch (e) {}
+    })();
+  </script>
+  
+<link rel="stylesheet" href="/ChoshiDesk/assets/styles/landing.css?v=1796410886" />
+
+</head>
+
+<body class="is-immersive">
+  
+  
+
+  <a class="skip-link" href="#mainContent">Skip to content</a>
+
+  
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none" aria-hidden="true">
+  <defs>
+    <symbol id="icon-plus" viewBox="0 0 24 24">
+      <path d="M12 5v14M5 12h14"/>
+    </symbol>
+    <symbol id="icon-git-commit" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="3.5"/><path d="M12 2v6.5M12 15.5V22M4 12h4.5M15.5 12H20"/>
+    </symbol>
+    <symbol id="icon-dashboard" viewBox="0 0 24 24">
+      <rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/>
+      <rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/>
+    </symbol>
+    <symbol id="icon-layers" viewBox="0 0 24 24">
+      <path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="m3 13 9 5 9-5"/><path d="m3 17 9 5 9-5"/>
+    </symbol>
+    <symbol id="icon-image" viewBox="0 0 24 24">
+      <rect x="3" y="4" width="18" height="16" rx="3"/>
+      <circle cx="9" cy="10" r="2"/><path d="m4 18 6-6 4 4 3-3 3 3"/>
+    </symbol>
+    <symbol id="icon-palette" viewBox="0 0 24 24">
+      <path d="M12 3a9 9 0 0 0 0 18h1.5a1.5 1.5 0 0 0 0-3H12a2 2 0 0 1-2-2v0a2 2 0 0 1 2-2h3a2 2 0 0 0 2-2v-1a5 5 0 0 0-5-5Z"/>
+      <circle cx="8" cy="9" r="1"/><circle cx="11" cy="6.5" r="1"/><circle cx="15" cy="7" r="1"/>
+    </symbol>
+    <symbol id="icon-download" viewBox="0 0 24 24">
+      <path d="M12 3v12"/><path d="m6 10 6 6 6-6"/><path d="M4 20h16"/>
+    </symbol>
+    <symbol id="icon-book" viewBox="0 0 24 24">
+      <path d="M12 6.5C10.5 4.8 8.3 4 5.5 4c-1 0-2 .2-2.5.5v14c.5-.3 1.5-.5 2.5-.5 2.8 0 5 .8 6.5 2.5 1.5-1.7 3.7-2.5 6.5-2.5 1 0 2 .2 2.5.5v-14C21 4.2 20 4 19 4c-2.8 0-5 .8-6.5 2.5Z"/>
+      <path d="M12 6.5V21"/>
+    </symbol>
+    <symbol id="icon-compass" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5 5-2Z"/>
+    </symbol>
+    <symbol id="icon-help" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 5 0c0 1.6-2.5 2-2.5 3.8"/><circle cx="12" cy="16.5" r="0.5" fill="currentColor" stroke="none"/>
+    </symbol>
+    <symbol id="icon-keyboard" viewBox="0 0 24 24">
+      <rect x="2" y="6" width="20" height="13" rx="2"/>
+      <path d="M6 9.5h.01M10 9.5h.01M14 9.5h.01M18 9.5h.01M7 13h10M6 16h.01M10 16h.01M14 16h.01"/>
+    </symbol>
+    <symbol id="icon-milestone" viewBox="0 0 24 24">
+      <path d="M5 3v18"/><path d="M5 4h11l2.5 3.5L16 11H5"/>
+    </symbol>
+    <symbol id="icon-history" viewBox="0 0 24 24">
+      <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 8v4l3 2"/>
+    </symbol>
+    <symbol id="icon-contribute" viewBox="0 0 24 24">
+      <path d="M12 20.5S4 15.5 4 9.8A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 8 2.8c0 5.7-8 10.7-8 10.7Z"/>
+    </symbol>
+    <symbol id="icon-puzzle" viewBox="0 0 24 24">
+      <path d="M9 4h6v3h1a2 2 0 0 1 2 2v1h-3a1.5 1.5 0 0 0 0 3h3v1a2 2 0 0 1-2 2h-1v-3a1.5 1.5 0 0 0-3 0v3H9v-1a2 2 0 0 1-2-2v-1h3a1.5 1.5 0 0 0 0-3H7V9a2 2 0 0 1 2-2v-3Z"/>
+    </symbol>
+    <symbol id="icon-users" viewBox="0 0 24 24">
+      <circle cx="9" cy="8" r="3.5"/><path d="M3.5 20a5.5 5.5 0 0 1 11 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.5a4.5 4.5 0 0 1 4.5 4.5"/>
+    </symbol>
+    <symbol id="icon-scale" viewBox="0 0 24 24">
+      <path d="M12 4v16"/><path d="M8 4h8"/><path d="M4 8l-1 6a3 3 0 0 0 6 0L8 8"/><path d="M16 8l-1 6a3 3 0 0 0 6 0l-1-6"/><path d="M3 20h18"/>
+    </symbol>
+    <symbol id="icon-shield" viewBox="0 0 24 24">
+      <path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6l-7-3Z"/>
+    </symbol>
+    <symbol id="icon-tag" viewBox="0 0 24 24">
+      <path d="M3 3h8l10 10-8 8L3 11V3Z"/><circle cx="8" cy="8" r="1.5"/>
+    </symbol>
+    <symbol id="icon-chat" viewBox="0 0 24 24">
+      <path d="M21 12a8 8 0 0 1-8 8H4l2.5-3A8 8 0 1 1 21 12Z"/>
+    </symbol>
+    <symbol id="icon-github" viewBox="0 0 24 24">
+      <path fill="currentColor" stroke="none" d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.9-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.9 1.52 2.34 1.08 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.56-1.11-4.56-4.94 0-1.1.39-1.99 1.03-2.69-.1-.25-.45-1.27.1-2.64 0 0 .84-.27 2.75 1.02a9.58 9.58 0 0 1 5 0c1.91-1.3 2.75-1.02 2.75-1.02.55 1.37.2 2.39.1 2.64.64.7 1.03 1.6 1.03 2.69 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85v2.74c0 .27.18.58.69.48A10 10 0 0 0 12 2Z"/>
+    </symbol>
+    <symbol id="icon-search" viewBox="0 0 24 24">
+      <circle cx="11" cy="11" r="7"/><path d="m20 20-4.5-4.5"/>
+    </symbol>
+    <symbol id="icon-close" viewBox="0 0 24 24">
+      <path d="M6 6l12 12M18 6 6 18"/>
+    </symbol>
+    <symbol id="icon-info" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="8" r="0.5" fill="currentColor" stroke="none"/>
+    </symbol>
+    <symbol id="icon-sun" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="4.5"/>
+      <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.5 17.5 5 19"/>
+    </symbol>
+    <symbol id="icon-moon" viewBox="0 0 24 24">
+      <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z"/>
+    </symbol>
+    <symbol id="icon-layout" viewBox="0 0 24 24">
+      <rect x="3" y="3" width="18" height="18" rx="3"/>
+      <path d="M9 3v18M3 12h6"/>
+    </symbol>
+    <symbol id="icon-grip" viewBox="0 0 24 24">
+      <circle cx="9" cy="6" r="1.3" fill="currentColor" stroke="none"/>
+      <circle cx="15" cy="6" r="1.3" fill="currentColor" stroke="none"/>
+      <circle cx="9" cy="12" r="1.3" fill="currentColor" stroke="none"/>
+      <circle cx="15" cy="12" r="1.3" fill="currentColor" stroke="none"/>
+      <circle cx="9" cy="18" r="1.3" fill="currentColor" stroke="none"/>
+      <circle cx="15" cy="18" r="1.3" fill="currentColor" stroke="none"/>
+    </symbol>
+    <symbol id="icon-copy" viewBox="0 0 24 24">
+      <rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+    </symbol>
+    <symbol id="icon-check" viewBox="0 0 24 24">
+      <path d="m4 12.5 5 5L20 6.5"/>
+    </symbol>
+    <symbol id="icon-arrow-right" viewBox="0 0 24 24">
+      <path d="M4 12h16"/><path d="m14 6 6 6-6 6"/>
+    </symbol>
+    <symbol id="icon-arrow-left" viewBox="0 0 24 24">
+      <path d="M20 12H4"/><path d="m10 6-6 6 6 6"/>
+    </symbol>
+    <symbol id="icon-arrow-up" viewBox="0 0 24 24">
+      <path d="M12 20V4"/><path d="m6 10 6-6 6 6"/>
+    </symbol>
+    <symbol id="icon-arrow-down" viewBox="0 0 24 24">
+      <path d="M12 4v16"/><path d="m6 14 6 6 6-6"/>
+    </symbol>
+    <symbol id="icon-chevron-down" viewBox="0 0 24 24">
+      <path d="m6 9 6 6 6-6"/>
+    </symbol>
+    <symbol id="icon-chevron-right" viewBox="0 0 24 24">
+      <path d="m9 6 6 6-6 6"/>
+    </symbol>
+    <symbol id="icon-pin" viewBox="0 0 24 24">
+      <path d="M12 17v5"/><path d="M9 3h6l-1 7 3 2.5v1.5H7v-1.5L10 10 9 3Z"/>
+    </symbol>
+    <symbol id="icon-align-center" viewBox="0 0 24 24">
+      <path d="M4 6h16M7 12h10M10 18h4"/>
+    </symbol>
+    <symbol id="icon-external" viewBox="0 0 24 24">
+      <path d="M14 4h6v6"/><path d="M20 4 10 14"/><path d="M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/>
+    </symbol>
+    <symbol id="icon-menu" viewBox="0 0 24 24">
+      <path d="M4 7h16M4 12h16M4 17h16"/>
+    </symbol>
+    <symbol id="icon-star" viewBox="0 0 24 24">
+      <path fill="currentColor" stroke="none" d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.3l-5.9 3.2 1.2-6.5L2.5 9.4l6.6-.9 2.9-6Z"/>
+    </symbol>
+    <symbol id="icon-terminal" viewBox="0 0 24 24">
+      <rect x="2.5" y="4.5" width="19" height="15" rx="2"/>
+      <path d="m7 9 3 3-3 3"/><path d="M12.5 15H17"/>
+    </symbol>
+    <symbol id="icon-file" viewBox="0 0 24 24">
+      <path d="M6 2.5h8L20 8.5v13H6v-19Z"/><path d="M14 2.5v6h6"/>
+    </symbol>
+    <symbol id="icon-sparkles" viewBox="0 0 24 24">
+      <path d="M12 4 13.8 9 19 10.8 13.8 12.6 12 17.8 10.2 12.6 5 10.8 10.2 9 12 4Z"/>
+      <path d="M19 3.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7.7-1.8ZM5 15l.6 1.4L7 17l-1.4.6L5 19l-.6-1.4L3 17l1.4-.6L5 15Z"/>
+    </symbol>
+    <symbol id="icon-flag" viewBox="0 0 24 24">
+      <path d="M5 21V4"/><path d="M5 4h12l-2 4 2 4H5"/>
+    </symbol>
+    <symbol id="icon-eye" viewBox="0 0 24 24">
+      <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/>
+      <circle cx="12" cy="12" r="3"/>
+    </symbol>
+    <symbol id="icon-edit" viewBox="0 0 24 24">
+      <path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17l-1 4Z"/>
+    </symbol>
+    <symbol id="icon-play" viewBox="0 0 24 24">
+      <path fill="currentColor" stroke="none" d="M8 5.5v13l11-6.5L8 5.5Z"/>
+    </symbol>
+    <symbol id="icon-zap" viewBox="0 0 24 24">
+      <path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z"/>
+    </symbol>
+    <symbol id="icon-clock" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>
+    </symbol>
+    <symbol id="icon-windows" viewBox="0 0 24 24">
+      <path fill="currentColor" stroke="none" d="M0 3.85 9.75 2.5v8.63H0V3.85Zm10.87-1.5L24 .5v10.63H10.87V2.35ZM0 12.87h9.75v8.63L0 20.15v-7.28Zm10.87 0H24V23.5l-13.13-1.85v-8.78Z"/>
+    </symbol>
+    <symbol id="icon-apple" viewBox="0 0 24 24">
+      <path fill="currentColor" stroke="none" d="M16.7 12.8c0-2.2 1.8-3.2 1.9-3.3-1-1.5-2.6-1.7-3.2-1.7-1.3-.1-2.6.8-3.3.8-.7 0-1.7-.8-2.9-.8-1.5 0-2.9.9-3.6 2.2-1.6 2.7-.4 6.7 1.1 8.9.7 1.1 1.6 2.3 2.8 2.2 1.1 0 1.5-.7 2.9-.7s1.7.7 2.9.7c1.2 0 2-1.1 2.7-2.2.9-1.2 1.2-2.4 1.2-2.5-.1 0-2.4-.9-2.5-3.6ZM14.2 6c.6-.7 1-1.7.9-2.7-.9 0-1.9.6-2.5 1.3-.6.6-1.1 1.7-.9 2.7 1 0 1.9-.5 2.5-1.3Z"/>
+    </symbol>
+    <symbol id="icon-android" viewBox="0 0 24 24">
+      <path fill="currentColor" stroke="none" d="M17.5 8.6 19 6a.4.4 0 0 0-.7-.4l-1.5 2.6A9.8 9.8 0 0 0 12 7.2c-1.7 0-3.4.4-4.8 1L5.7 5.6A.4.4 0 0 0 5 6l1.5 2.6C3.9 10 2.4 12.4 2.2 15h19.6c-.2-2.6-1.7-5-4.3-6.4ZM7.5 12.7a1 1 0 1 1 0-2 1 1 0 0 1 0 2Zm9 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2ZM2.3 16.5c0 3 1.8 5.5 4.1 5.5h.3V16h-.3c-1.6 0-3.1.2-4.1.5Zm15-.5v5.5h.3c2.3 0 4.1-2.5 4.1-5.5-1-.3-2.5-.5-4.1-.5h-.3ZM7.5 16v6h.1c1 0 1.9-.4 2.6-1.1V16H7.5Zm6.3 0v4.9c.7.7 1.6 1.1 2.6 1.1h.1v-6h-2.7Z"/>
+    </symbol>
+    <symbol id="icon-linux" viewBox="0 0 24 24">
+      <path fill="currentColor" stroke="none" d="M12 .5c2 0 3.4 1.2 3.4 3.4 0 1-.2 2-.4 2.9 1 1.5 2.2 3.3 2.9 5.2.7-.9 1.5-1.6 2.4-1.9-.5 1.4-.4 3.2.1 4.9.9 2.9.6 5.5-2.5 6.3-1.8.5-3.9.7-5.9.7s-4.1-.2-5.9-.7c-3.1-.8-3.4-3.4-2.5-6.3.5-1.7.6-3.5.1-4.9.9.3 1.7 1 2.4 1.9.7-1.9 1.9-3.7 2.9-5.2-.2-.9-.4-1.9-.4-2.9C8.6 1.7 10 .5 12 .5Zm-1.6 4.6c-.5 0-.9.5-.9 1.1s.4 1.1.9 1.1.9-.5.9-1.1-.4-1.1-.9-1.1Zm3.2 0c-.5 0-.9.5-.9 1.1s.4 1.1.9 1.1.9-.5.9-1.1-.4-1.1-.9-1.1ZM12 9.4c-.6 0-1.4.5-2.1 1.1-.5.5-1.2.9-1.2 1.5 0 .9 1.6 1.5 3.3 1.5s3.3-.6 3.3-1.5c0-.6-.7-1-1.2-1.5-.7-.6-1.5-1.1-2.1-1.1Zm-2.7 6.1c-.9 0-1.6.6-1.6 1.4 0 .9 1 1.8 2.2 1.8.8 0 1.5-.4 2.1-.4s1.3.4 2.1.4c1.2 0 2.2-.9 2.2-1.8 0-.8-.7-1.4-1.6-1.4-.7 0-1.4.4-2.7.4-1.3 0-2-.4-2.7-.4Z"/>
+    </symbol>
+    <symbol id="icon-mobile" viewBox="0 0 24 24">
+      <rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/>
+      <path d="M11 5h2M10.5 18.5h3"/>
+    </symbol>
+    <symbol id="icon-ios" viewBox="0 0 24 24">
+      <rect x="7" y="2.5" width="10" height="19" rx="3"/>
+      <path d="M10.5 5.5h3"/>
+      <circle cx="12" cy="18" r="1"/>
+    </symbol>
+    <symbol id="icon-monitor" viewBox="0 0 24 24">
+      <rect x="3" y="4" width="18" height="13" rx="2"/>
+      <path d="M9 21h6M12 17v4"/>
+    </symbol>
+    <symbol id="icon-lock" viewBox="0 0 24 24">
+      <rect x="5" y="11" width="14" height="10" rx="2"/>
+      <path d="M8 11V8a4 4 0 0 1 8 0v3"/>
+    </symbol>
+    <symbol id="icon-heart" viewBox="0 0 24 24">
+      <path d="M12 20.5S4 15.5 4 9.8A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 8 2.8c0 5.7-8 10.7-8 10.7Z"/>
+    </symbol>
+    <symbol id="icon-folder" viewBox="0 0 24 24">
+      <path d="M3 6a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6Z"/>
+    </symbol>
+    <symbol id="icon-rss" viewBox="0 0 24 24">
+      <path d="M4 4a16 16 0 0 1 16 16"/><path d="M4 11a9 9 0 0 1 9 9"/><circle cx="5.5" cy="18.5" r="1.3" fill="currentColor" stroke="none"/>
+    </symbol>
+    <symbol id="icon-bolt" viewBox="0 0 24 24">
+      <path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z"/>
+    </symbol>
+    <symbol id="icon-grid" viewBox="0 0 24 24">
+      <rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/>
+      <rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>
+    </symbol>
+    <symbol id="icon-pen" viewBox="0 0 24 24">
+      <path d="m4 20 1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1Z"/><path d="m14 6.5 3 3"/>
+    </symbol>
+    <symbol id="icon-flip" viewBox="0 0 24 24">
+      <rect x="3" y="5" width="18" height="8" rx="2"/><rect x="6" y="16" width="12" height="4" rx="1.5"/>
+      <path d="M6.5 3v2M17.5 3v2"/>
+    </symbol>
+    <symbol id="icon-review" viewBox="0 0 24 24">
+      <path d="M12 3v18"/><path d="m6 7 6 6 6-6"/><path d="M4 21h16"/>
+    </symbol>
+    <symbol id="icon-dark-mode" viewBox="0 0 24 24">
+      <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z"/>
+    </symbol>
+    <symbol id="icon-offline" viewBox="0 0 24 24">
+      <path d="M12 3a8.5 8.5 0 0 1 8.5 8.5c0 1.6-.4 3-1.2 4.3M3.7 15.5A8.4 8.4 0 0 1 3.5 11.5"/>
+      <path d="M7 21h10"/><path d="M12 13v5"/><path d="M4 4l16 16"/>
+    </symbol>
+    <symbol id="icon-sync" viewBox="0 0 24 24">
+      <path d="M4 10a8 8 0 0 1 14.5-2.5"/><path d="M20 6v4h-4"/>
+      <path d="M20 14a8 8 0 0 1-14.5 2.5"/><path d="M4 18v-4h4"/>
+    </symbol>
+    <symbol id="icon-settings" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="3"/>
+      <path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3 1a7 7 0 0 0-2-1.2L14.2 3h-4l-.4 2.7a7 7 0 0 0-2 1.2l-2.3-1-2 3.4 2 1.5A7 7 0 0 0 5.1 12c0 .4 0 .8.1 1.2l-2 1.5 2 3.4 2.3-1c.6.5 1.3.9 2 1.2l.4 2.7h4l.4-2.7a7 7 0 0 0 2-1.2l2.3 1 2-3.4-2-1.5c.1-.4.1-.8.1-1.2Z"/>
+    </symbol>
+    <symbol id="icon-font" viewBox="0 0 24 24">
+      <path d="M5 6h14"/><path d="M12 6v13"/><path d="M9 19h6"/>
+    </symbol>
+    <symbol id="icon-globe" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9"/>
+      <path d="M3 12h18M12 3c2.5 2.5 4 5.5 4 9s-1.5 6.5-4 9c-2.5-2.5-4-5.5-4-9s1.5-6.5 4-9Z"/>
+    </symbol>
+    <symbol id="icon-chart" viewBox="0 0 24 24">
+      <path d="M4 20V4"/><path d="M4 20h16"/><path d="M8 16v-5"/><path d="M13 16V7"/><path d="M18 16v-3"/>
+    </symbol>
+    <symbol id="icon-api" viewBox="0 0 24 24">
+      <path d="M7 8 3 12l4 4M17 8l4 4-4 4M14 4l-4 16"/>
+    </symbol>
+  </defs>
+</svg>
+
+  
+  
+
+
+
+<header class="floatnav" data-floatnav>
+  <div class="floatnav-inner">
+    <a class="floatnav-brand" href="/ChoshiDesk/" aria-label="ChoshiDesk home">
+      <span class="floatnav-logo floatnav-logo-smart" aria-hidden="true">
+        <span class="brand-ink"></span>
+      </span>
+      <span class="floatnav-brand-text">
+        <span class="floatnav-name">CHOSHIDESK</span>
+        <span class="floatnav-tagline lang-ja">澄視デスク</span>
+      </span>
+    </a>
+
+    <nav class="floatnav-links" aria-label="Primary navigation">
+      
+      <a class="floatnav-link" href="/ChoshiDesk/docs/" data-nav-preview="docs">Documents</a>
+      
+      <a class="floatnav-link" href="/ChoshiDesk/download/" data-nav-preview="download">Download</a>
+      
+      <a class="floatnav-link" href="/ChoshiDesk/roadmap/" data-nav-preview="roadmap">Roadmap</a>
+      
+      <a class="floatnav-link" href="/ChoshiDesk/about/" data-nav-preview="about">About</a>
+      
+
+      <div class="floatnav-more">
+        <button class="floatnav-link floatnav-more-toggle" type="button"
+                aria-expanded="false" aria-controls="floatnavMenu" data-floatnav-more>
+          More
+          <svg class="icon" aria-hidden="true"><use href="#icon-chevron-down"/></svg>
+        </button>
+        <div class="floatnav-menu" id="floatnavMenu" role="group" aria-label="More destinations">
+          
+          <div class="floatnav-menu-group">
+            <div class="floatnav-menu-title">
+              <svg class="icon" aria-hidden="true"><use href="#icon-layers"/></svg>
+              Product
+              <svg class="icon floatnav-menu-chevron" aria-hidden="true"><use href="#icon-chevron-right"/></svg>
+            </div>
+            <div class="floatnav-menu-tree">
+              <div class="floatnav-menu-tree-inner">
+                
+                
+                
+                
+                
+                
+                
+                
+                <a class="floatnav-menu-item" href="/ChoshiDesk/install/">
+                  <svg class="icon" aria-hidden="true"><use href="#icon-monitor"/></svg>
+                  <span>Install</span>
+                  
+                </a>
+                
+                
+              </div>
+            </div>
+          </div>
+          
+          <div class="floatnav-menu-group">
+            <div class="floatnav-menu-title">
+              <svg class="icon" aria-hidden="true"><use href="#icon-book"/></svg>
+              Documents
+              <svg class="icon floatnav-menu-chevron" aria-hidden="true"><use href="#icon-chevron-right"/></svg>
+            </div>
+            <div class="floatnav-menu-tree">
+              <div class="floatnav-menu-tree-inner">
+                
+                
+                
+                
+                <a class="floatnav-menu-item" href="/ChoshiDesk/faq/">
+                  <svg class="icon" aria-hidden="true"><use href="#icon-help"/></svg>
+                  <span>Q&amp;A</span>
+                  
+                </a>
+                
+                
+              </div>
+            </div>
+          </div>
+          
+          <div class="floatnav-menu-group">
+            <div class="floatnav-menu-title">
+              <svg class="icon" aria-hidden="true"><use href="#icon-users"/></svg>
+              Project
+              <svg class="icon floatnav-menu-chevron" aria-hidden="true"><use href="#icon-chevron-right"/></svg>
+            </div>
+            <div class="floatnav-menu-tree">
+              <div class="floatnav-menu-tree-inner">
+                
+                
+                
+                
+                <a class="floatnav-menu-item" href="/ChoshiDesk/credits/">
+                  <svg class="icon" aria-hidden="true"><use href="#icon-heart"/></svg>
+                  <span>Credits</span>
+                  
+                </a>
+                
+                
+                
+                <a class="floatnav-menu-item" href="/ChoshiDesk/license/">
+                  <svg class="icon" aria-hidden="true"><use href="#icon-scale"/></svg>
+                  <span>License</span>
+                  
+                </a>
+                
+                
+                
+                <a class="floatnav-menu-item" href="/ChoshiDesk/privacy/">
+                  <svg class="icon" aria-hidden="true"><use href="#icon-lock"/></svg>
+                  <span>Privacy</span>
+                  
+                </a>
+                
+                
+              </div>
+            </div>
+          </div>
+          
+        </div>
+      </div>
+    </nav>
+
+    <div class="floatnav-actions">
+      <button class="btn-icon" type="button" data-open-search
+              data-tooltip="Search" aria-label="Open search">
+        <svg class="icon" aria-hidden="true"><use href="#icon-search"/></svg>
+      </button>
+      <button class="btn-icon" type="button" data-open-theme
+              data-tooltip="Appearance" aria-label="Open appearance settings">
+        <svg class="icon" aria-hidden="true"><use href="#icon-palette"/></svg>
+      </button>
+      <a class="btn-icon" href="https://github.com/ValiantZippu/ChoshiDesk" target="_blank" rel="noopener"
+         data-tooltip="GitHub" aria-label="ChoshiDesk on GitHub">
+        <svg class="icon icon-solid" aria-hidden="true"><use href="#icon-github"/></svg>
+      </a>
+      <a class="btn btn-primary btn-sm floatnav-cta" href="/ChoshiDesk/download/">
+        <svg class="icon" aria-hidden="true"><use href="#icon-download"/></svg>
+        <span>Download</span>
+      </a>
+    </div>
+    <div class="floatnav-progress" data-floatnav-progress aria-hidden="true"><span></span></div>
+  </div>
+</header>
+
+  <div class="app-window">
+    <div class="content-panel">
+      <main class="content-main is-fullwidth" id="mainContent" tabindex="-1">
+        
+
+<div class="slides">
+
+
+<section class="slide slide-hero" data-slide data-label="ChoshiDesk">
+  <div class="slide-inner">
+    <header class="cl-hero slide-hero home-hero" data-arch-scene>
+      <div class="cl-hero-art" aria-hidden="true">
+        
+        
+<div class="hero-arch is-desk" aria-hidden="true" >
+  <div class="hero-arch-ink">
+    <svg class="hero-arch-svg" viewBox="0 0 600 600" fill="none" stroke="currentColor"
+         stroke-linecap="round" stroke-linejoin="round" preserveAspectRatio="xMidYMid meet">
+      <circle cx="330" cy="300" r="205" stroke-width="1.4" opacity="0.12" />
+
+      <path d="M40 470 H560" stroke-width="3" opacity="0.3" />
+
+      <!-- laptop -->
+      <rect x="64" y="180" width="214" height="220" rx="10" stroke-width="3.4" opacity="0.85" />
+      <path d="M44 408 H304" stroke-width="6" opacity="0.85" />
+      <path d="M52 408 L44 468" stroke-width="2.6" opacity="0.35" />
+      <path d="M296 408 L304 468" stroke-width="2.6" opacity="0.35" />
+      <path d="M100 330 C130 250, 170 350, 200 262 C214 222, 234 252, 246 230"
+            stroke-width="4.4" opacity="0.8" />
+      <circle cx="250" cy="204" r="3" fill="currentColor" stroke="none" opacity="0.55" />
+
+      <!-- tablet -->
+      <rect x="368" y="120" width="196" height="300" rx="16" stroke-width="3.4" opacity="0.85" />
+      <path d="M398 340 C420 270, 452 360, 480 282 C492 246, 512 272, 528 250"
+            stroke-width="4.2" opacity="0.8" />
+      <path d="M386 420 L370 468" stroke-width="2.6" opacity="0.35" />
+      <path d="M546 420 L562 468" stroke-width="2.6" opacity="0.35" />
+
+      <!-- the one cable -->
+      <path d="M304 415 C338 450, 352 466, 392 452" stroke-width="3.4" opacity="0.9" />
+      <rect x="294" y="408" width="14" height="12" rx="2.5" stroke-width="2.4" opacity="0.9" />
+      <rect x="382" y="445" width="14" height="12" rx="2.5" stroke-width="2.4" opacity="0.9" />
+
+      <!-- pen on the desk -->
+      <path d="M330 495 H424" stroke-width="5" opacity="0.85" />
+      <path d="M424 495 L440 490" stroke-width="3" opacity="0.7" />
+      <circle cx="442" cy="489.5" r="2" fill="currentColor" stroke="none" opacity="0.7" />
+      <path d="M348 495 V489" stroke-width="2" opacity="0.5" />
+    </svg>
+  </div>
+</div>
+      </div>
+      <div class="hero-copy">
+      <span class="product-hero-mark brand-ink" aria-hidden="true"></span>
+      <span class="slide-kicker">A second screen you can draw on</span>
+
+      <h1 class="hero-title">Your tablet,<br /><em>wired to your desk.</em></h1>
+
+      <p class="hero-lead">
+        ChoshiDesk turns an Android tablet into a real extended display for Windows — over one USB-C cable, with pen pressure, tilt and ten-point touch arriving as native Windows Ink.
+      </p>
+
+      <div class="hero-badges">
+        <span class="badge badge-secondary">AGPL-3.0 · open source</span>
+        <span class="badge badge-accent">v0.1.0</span>
+        <a class="badge badge-muted hero-platform" href="/ChoshiDesk/download/" data-os="windows" data-tooltip="Windows — x86_64, portable and installed">
+          <svg class="icon icon-solid" aria-hidden="true"><use href="#icon-windows"/></svg>Windows
+        </a>
+        <a class="badge badge-muted hero-platform" href="/ChoshiDesk/download/" data-os="android" data-tooltip="Android — arm64-v8a / armeabi-v7a">
+          <svg class="icon icon-solid" aria-hidden="true"><use href="#icon-android"/></svg>Android
+        </a>
+      </div>
+
+      <div class="hero-actions">
+        <a class="btn btn-primary btn-lg" href="/ChoshiDesk/download/" data-dl-label>
+          <svg class="icon" aria-hidden="true"><use href="#icon-download"/></svg>
+          <span>Download ChoshiDesk</span>
+        </a>
+        <a class="btn btn-ghost btn-lg" href="#link" data-slide-jump="The link">
+          <svg class="icon" aria-hidden="true"><use href="#icon-bolt"/></svg>
+          How the link works
+        </a>
+      </div>
+
+      <div class="hero-meta">
+        <a href="https://github.com/ValiantZippu/ChoshiDesk" target="_blank" rel="noopener">Open source on GitHub</a>
+        <span>&middot;</span>
+        <a href="/ChoshiDesk/docs/">Documentation</a>
+        <span>&middot;</span>
+        <a href="/ChoshiDesk/install/">Installation guide</a>
+      </div>
+      </div>
+
+      
+      <div class="marquee home-marquee">
+        <div class="marquee-viewport">
+          <div class="marquee-track">
+            
+            <span class="badge badge-muted marquee-item" data-marquee-tip>USB-C only</span>
+            
+            <span class="badge badge-muted marquee-item" data-marquee-tip>adb forward</span>
+            
+            <span class="badge badge-muted marquee-item" data-marquee-tip>Two lanes</span>
+            
+            <span class="badge badge-muted marquee-item" data-marquee-tip>4096-level pressure</span>
+            
+            <span class="badge badge-muted marquee-item" data-marquee-tip>Tilt</span>
+            
+            <span class="badge badge-muted marquee-item" data-marquee-tip>Ten-point touch</span>
+            
+            <span class="badge badge-muted marquee-item" data-marquee-tip>MTP untouched</span>
+            
+            <span class="badge badge-muted marquee-item" data-marquee-tip>Windows Ink</span>
+            
+            <span class="badge badge-muted marquee-item" data-marquee-tip>Offline</span>
+            
+            <span class="badge badge-muted marquee-item" data-marquee-tip>AGPL-3.0</span>
+            
+            
+            <span class="badge badge-muted marquee-item" data-marquee-tip>USB-C only</span>
+            
+            <span class="badge badge-muted marquee-item" data-marquee-tip>adb forward</span>
+            
+            <span class="badge badge-muted marquee-item" data-marquee-tip>Two lanes</span>
+            
+            <span class="badge badge-muted marquee-item" data-marquee-tip>4096-level pressure</span>
+            
+            <span class="badge badge-muted marquee-item" data-marquee-tip>Tilt</span>
+            
+            <span class="badge badge-muted marquee-item" data-marquee-tip>Ten-point touch</span>
+            
+            <span class="badge badge-muted marquee-item" data-marquee-tip>MTP untouched</span>
+            
+            <span class="badge badge-muted marquee-item" data-marquee-tip>Windows Ink</span>
+            
+            <span class="badge badge-muted marquee-item" data-marquee-tip>Offline</span>
+            
+            <span class="badge badge-muted marquee-item" data-marquee-tip>AGPL-3.0</span>
+            
+          </div>
+        </div>
+        <div class="marquee-pop" data-marquee-pop hidden></div>
+      </div>
+      
+    </header>
+  </div>
+
+  <button class="slide-cue" type="button" data-slide-next>
+    Scroll
+    <svg class="icon" aria-hidden="true"><use href="#icon-arrow-down"/></svg>
+  </button>
+</section>
+
+
+<section class="slide is-tall" data-slide data-label="The link">
+  <div class="slide-inner">
+    <div class="section-header reveal">
+      <span class="slide-kicker">One window</span>
+      <h2 class="slide-title">The link, before anything else.</h2>
+      <p class="slide-lead">
+        ChoshiDesk's home screen is the cable: who is attached, how fast the
+        port really negotiates, and whether the pen and the display are live.
+        No pairing dialog, no account, no cloud relay — just adb over the wire.
+      </p>
+    </div>
+
+    <div class="landing-showcase reveal">
+      <div class="app-frame">
+        <div class="app-frame-bar">
+          <span class="app-frame-dot" aria-hidden="true"></span>
+          <span class="app-frame-dot" aria-hidden="true"></span>
+          <span class="app-frame-dot" aria-hidden="true"></span>
+          <span class="app-frame-path">choshi · Link</span>
+        </div>
+        <div class="app-frame-body">
+          <div class="app-frame-sidebar">
+            <div class="app-frame-brand"><span class="brand-ink" aria-hidden="true"></span><span class="app-frame-brand-sub">CHOSHIDESK</span></div>
+            <div class="app-frame-nav-item is-active">Link</div>
+            <div class="app-frame-nav-item">Display</div>
+            <div class="app-frame-nav-item">Pen &amp; touch</div>
+            <div class="app-frame-nav-item">Audio</div>
+            <div class="app-frame-nav-spacer"></div>
+            <div class="app-frame-nav-item is-muted">Settings</div>
+          </div>
+          <div class="app-frame-main">
+            <div class="app-frame-kicker">LINK &mdash; CONNECTED</div>
+            <div class="app-frame-stats">
+              <div class="app-frame-stat"><span class="app-frame-stat-value">USB 3.1</span><span class="app-frame-stat-label">Cable</span></div>
+              <div class="app-frame-stat"><span class="app-frame-stat-value">55</span><span class="app-frame-stat-label">Mbps ceiling</span></div>
+              <div class="app-frame-stat"><span class="app-frame-stat-value">42</span><span class="app-frame-stat-label">ms round trip</span></div>
+              <div class="app-frame-stat"><span class="app-frame-stat-value">4096</span><span class="app-frame-stat-label">Pressure levels</span></div>
+            </div>
+            <div class="app-frame-kanji-row">
+              <div class="app-frame-kanji-card">
+                <span class="app-frame-kanji">澄</span>
+                <span class="app-frame-kanji-reading">LINK</span>
+                <span class="app-frame-kanji-meaning">forwarded</span>
+              </div>
+              <div class="app-frame-kanji-card">
+                <span class="app-frame-kanji">視</span>
+                <span class="app-frame-kanji-reading">DISPLAY</span>
+                <span class="app-frame-kanji-meaning">2560 &times; 1600</span>
+              </div>
+              <div class="app-frame-kanji-card">
+                <span class="app-frame-kanji">筆</span>
+                <span class="app-frame-kanji-reading">INK</span>
+                <span class="app-frame-kanji-meaning">pen + 10 touch</span>
+              </div>
+            </div>
+            <div class="app-frame-decks">
+              <div class="app-frame-deck"><span class="app-frame-deck-name">Bulk lane &mdash; video &amp; audio</span><span class="app-frame-deck-count">21.4 Mbps</span></div>
+              <div class="app-frame-deck"><span class="app-frame-deck-name">Express lane &mdash; input</span><span class="app-frame-deck-count">20 B / packet</span></div>
+              <div class="app-frame-deck"><span class="app-frame-deck-name">Device watcher</span><span class="app-frame-deck-count">every 500 ms</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<section class="slide" data-slide data-label="Two lanes">
+  <div class="slide-inner">
+    <div class="section-header reveal">
+      <span class="slide-kicker">One cable, two lanes</span>
+      <h2 class="slide-title">Bulk and express, never mixed.</h2>
+      <p class="slide-lead">
+        Video and audio are large, forgiving and buffered. Input is tiny,
+        timing-critical and never queues behind a keyframe. ChoshiDesk runs
+        them on two adb forwards and keeps the input path at TCP_NODELAY.
+      </p>
+    </div>
+
+    <div class="ecosystem reveal" aria-label="The ChoshiDesk link path">
+      <span class="ecosystem-node"><svg class="icon" aria-hidden="true"><use href="#icon-mobile"/></svg>Tablet</span>
+      <span class="ecosystem-arrow" aria-hidden="true"></span>
+      <span class="ecosystem-node"><svg class="icon" aria-hidden="true"><use href="#icon-bolt"/></svg>adb forward</span>
+      <span class="ecosystem-arrow" aria-hidden="true"></span>
+      <span class="ecosystem-node"><svg class="icon" aria-hidden="true"><use href="#icon-layers"/></svg>Bulk lane</span>
+      <span class="ecosystem-node"><svg class="icon" aria-hidden="true"><use href="#icon-zap"/></svg>Express lane</span>
+      <span class="ecosystem-arrow" aria-hidden="true"></span>
+      <span class="ecosystem-node"><svg class="icon" aria-hidden="true"><use href="#icon-monitor"/></svg>Windows</span>
+    </div>
+
+    <div class="slide-grid cols-3 reveal" style="margin-top: var(--space-8)">
+      <div class="feature-card" data-spotlight>
+        <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-layers"/></svg></div>
+        <h3>A lane for pixels</h3>
+        <p>Video and audio ride one buffered stream, so a burst never starves the codec and a dropped frame never delays a click.</p>
+      </div>
+      <div class="feature-card" data-spotlight>
+        <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-zap"/></svg></div>
+        <h3>A lane for the pen</h3>
+        <p>Pointer, touch and stylus samples travel as fixed 20-byte packets on a second forward with Nagle disabled — one write, one event.</p>
+      </div>
+      <div class="feature-card" data-spotlight>
+        <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-sync"/></svg></div>
+        <h3>Forward, then clean up</h3>
+        <p>Forwards are installed on attach and removed on exit, so ADB and MTP keep working exactly as they did before.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<section class="slide is-tall" data-slide data-label="Wiring">
+  <div class="slide-inner">
+    <section class="chapter slide-chapter" id="link">
+      <span class="chapter-ghost" data-kanji="繋" aria-hidden="true">繋</span>
+      <header class="chapter-head">
+        <span class="chapter-kicker">Chapter 01 &mdash; Wiring</span>
+        <h2>One cable.<br />No negotiation.</h2>
+        <p>You plug the tablet in and the link comes up. ChoshiDesk inspects the
+        USB node behind the port, installs the two forwards it needs, and
+        watches for the tablet leaving so it can repair the state by itself.</p>
+      </header>
+      <div class="feature-grid">
+        <div class="feature-card" data-spotlight>
+          <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-bolt"/></svg></div>
+          <h3>Real port speed</h3>
+          <p>The USB node is queried through hub IOCTLs, so a USB 2.0 cable is reported as USB 2.0 — not guessed from a bus number.</p>
+        </div>
+        <div class="feature-card" data-spotlight>
+          <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-mobile"/></svg></div>
+          <h3>adb as transport</h3>
+          <p>No proprietary daemon on the tablet: the stock adb server, an authorised device and two forwards are the whole link.</p>
+        </div>
+        <div class="feature-card" data-spotlight>
+          <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-sync"/></svg></div>
+          <h3>Self-healing forwards</h3>
+          <p>A 500 ms watcher notices a re-plug and reinstalls both forwards, clearing stale mappings without touching your file transfer.</p>
+        </div>
+        <div class="feature-card" data-spotlight>
+          <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-shield"/></svg></div>
+          <h3>Nothing leaves the desk</h3>
+          <p>No rendezvous server, no relay, no internet requirement. The link is the cable, and the cable is local.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</section>
+
+
+<section class="slide is-tall" data-slide data-label="Display">
+  <div class="slide-inner">
+    <section class="chapter chapter-flip slide-chapter" id="display">
+      <span class="chapter-ghost" data-kanji="映" aria-hidden="true">映</span>
+      <header class="chapter-head">
+        <span class="chapter-kicker">Chapter 02 &mdash; Display</span>
+        <h2>A second monitor<br />Windows believes in.</h2>
+        <p>The tablet is not a window mirroring your desktop — it is a monitor
+        with its own EDID, resolution, refresh rate and DPI. Drag a window onto
+        it and Windows treats it like the panel it is.</p>
+      </header>
+      <div class="feature-grid">
+        <div class="feature-card" data-spotlight>
+          <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-monitor"/></svg></div>
+          <h3>Virtual display driver</h3>
+          <p>An IddCx driver enumerates the tablet as CHOSHI_VDD_01, so the display appears in Settings before the first frame arrives.</p>
+        </div>
+        <div class="feature-card" data-spotlight>
+          <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-layout"/></svg></div>
+          <h3>16:10 by default</h3>
+          <p>A persistent EDID advertises 2560 &times; 1600 at 60 Hz, with 120 Hz where the panel and the cable allow it. The Galaxy Tab S5e's panel is native at that mode.</p>
+        </div>
+        <div class="feature-card" data-spotlight>
+          <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-grid"/></svg></div>
+          <h3>Honest DPI</h3>
+          <p>Per-monitor scaling is reported to the shell, so windows on the tablet are sized like windows on the tablet — not stretched from the laptop.</p>
+        </div>
+        <div class="feature-card" data-spotlight>
+          <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-play"/></svg></div>
+          <h3>Cursor where you look</h3>
+          <p>The pointer is mapped to the virtual monitor's coordinate space, so pen and mouse land on the same pixel the compositor draws.</p>
+        </div>
+        <div class="feature-card" data-spotlight>
+          <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-eye"/></svg></div>
+          <h3>Tuned on the tablet</h3>
+          <p>A GLES 3.0 CAS / OLED pass runs on the decoded surface, with sharpness, contrast, black floor, gamma and saturation adjustable live from the session pill.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</section>
+
+
+<section class="slide is-tall" data-slide data-label="Pen &amp; touch">
+  <div class="slide-inner">
+    <section class="chapter slide-chapter" id="ink">
+      <span class="chapter-ghost" data-kanji="筆" aria-hidden="true">筆</span>
+      <header class="chapter-head">
+        <span class="chapter-kicker">Chapter 03 &mdash; Pen &amp; touch</span>
+        <h2>A stylus is not<br />a mouse.</h2>
+        <p>Pressure, tilt, barrel and eraser arrive through synthetic pointer
+        devices, so OneNote, Photoshop and the Windows Ink workspace see a pen
+        — with all 4096 levels — instead of a pointer pretending to be one.</p>
+      </header>
+      <div class="feature-grid">
+        <div class="feature-card" data-spotlight>
+          <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-pen"/></svg></div>
+          <h3>Full pen state</h3>
+          <p>PT_PEN carries pressure, X and Y tilt, barrel button and eraser, injected with CreateSyntheticPointerDevice.</p>
+        </div>
+        <div class="feature-card" data-spotlight>
+          <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-grid"/></svg></div>
+          <h3>Ten-point touch</h3>
+          <p>A separate PT_TOUCH device reports up to ten contacts with per-contact pressure, so pinch and palm rejection behave.</p>
+        </div>
+        <div class="feature-card" data-spotlight>
+          <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-keyboard"/></svg></div>
+          <h3>HID passthrough</h3>
+          <p>When an app insists on raw HID, samples are forwarded through SendInput so the device arrives with its original report shape.</p>
+        </div>
+        <div class="feature-card" data-spotlight>
+          <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-clock"/></svg></div>
+          <h3>Timed to the sample</h3>
+          <p>Each packet keeps its tablet timestamp and is released in order, so strokes stay smooth instead of clumping into steps.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</section>
+
+
+<section class="slide is-tall" data-slide data-label="Latency">
+  <div class="slide-inner">
+    <section class="chapter chapter-flip slide-chapter" id="latency">
+      <span class="chapter-ghost" data-kanji="速" aria-hidden="true">速</span>
+      <header class="chapter-head">
+        <span class="chapter-kicker">Chapter 04 &mdash; Latency</span>
+        <h2>The cable sets<br />the ceiling.</h2>
+        <p>A cheap cable negotiates USB 2.0 and quietly ruins the stream. The
+        encoder is told the measured ceiling — about 22 Mbps on USB 2.0, 55
+        Mbps and up on USB 3 — instead of discovering it through dropped frames.</p>
+      </header>
+      <div class="feature-grid">
+        <div class="feature-card" data-spotlight>
+          <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-chart"/></svg></div>
+          <h3>Telemetry, not guesswork</h3>
+          <p>The tablet acknowledges frames so the bitrate controller sees real delivery time, not just an empty encoder queue.</p>
+        </div>
+        <div class="feature-card" data-spotlight>
+          <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-zap"/></svg></div>
+          <h3>Input never waits</h3>
+          <p>The express lane keeps its own socket, so a saturated video stream cannot push a pen sample behind a keyframe.</p>
+        </div>
+        <div class="feature-card" data-spotlight>
+          <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-eye"/></svg></div>
+          <h3>Honest numbers</h3>
+          <p>Measured round trip and link ceiling are shown on the link screen, so a slow session is explainable instead of mysterious.</p>
+        </div>
+        <div class="feature-card" data-spotlight>
+          <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-bolt"/></svg></div>
+          <h3>Graceful degrade</h3>
+          <p>When the cable is the limit, resolution and frame rate step down first; the pen lane keeps its budget.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</section>
+
+
+<section class="slide is-tall" data-slide data-label="Sound">
+  <div class="slide-inner">
+    <section class="chapter slide-chapter" id="sound">
+      <span class="chapter-ghost" data-kanji="音" aria-hidden="true">音</span>
+      <header class="chapter-head">
+        <span class="chapter-kicker">Chapter 05 &mdash; Sound</span>
+        <h2>The second screen<br />has a speaker.</h2>
+        <p>A second display without audio is half a desk. ChoshiDesk exposes a
+        render endpoint on the Windows side and sends 48 kHz stereo Opus on the
+        bulk lane, locked to the same clock as the video.</p>
+      </header>
+      <div class="feature-grid">
+        <div class="feature-card" data-spotlight>
+          <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-play"/></svg></div>
+          <h3>A real endpoint</h3>
+          <p>The tablet appears as an audio output device, so every application can route to it like any other speaker.</p>
+        </div>
+        <div class="feature-card" data-spotlight>
+          <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-clock"/></svg></div>
+          <h3>One clock</h3>
+          <p>Audio and video share a timeline, so lip sync survives a bitrate drop and recovers without a manual resync.</p>
+        </div>
+        <div class="feature-card" data-spotlight>
+          <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-layers"/></svg></div>
+          <h3>Opus, stereo, 48 kHz</h3>
+          <p>Small enough for a USB 2.0 cable, clean enough for a meeting, and encoded on the same lane as the video.</p>
+        </div>
+        <div class="feature-card" data-spotlight>
+          <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-settings"/></svg></div>
+          <h3>Mute by default</h3>
+          <p>Nothing is captured from the tablet's microphone. The link carries output only unless you explicitly enable the reverse path.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</section>
+
+
+<section class="slide is-tall" data-slide data-label="System">
+  <div class="slide-inner">
+    <section class="chapter chapter-flip slide-chapter" id="customization">
+      <span class="chapter-ghost" data-kanji="和" aria-hidden="true">和</span>
+      <header class="chapter-head">
+        <span class="chapter-kicker">Chapter 06 &mdash; The system</span>
+        <h2>Yours to shape.<br />Yours to keep.</h2>
+        <p>Black, Gray, Light and Sepia — four monochrome worlds, one typeface,
+        no accent wheel. Chiru carries Latin and Japanese in a single family,
+        and the same tokens drive this site and the client.</p>
+      </header>
+      <div class="feature-grid">
+        <div class="feature-card" data-spotlight>
+          <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-palette"/></svg></div>
+          <h3>Four themes</h3>
+          <p>AMOLED black for the desk at night, gray for daylight, light for a bright room, sepia for reading — defined once.</p>
+        </div>
+        <div class="feature-card" data-spotlight>
+          <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-font"/></svg></div>
+          <h3>One face</h3>
+          <p>Chiru, a warm hand-drawn family that covers Latin, kana and kanji without a second fallback font.</p>
+        </div>
+        <div class="feature-card" data-spotlight>
+          <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-scale"/></svg></div>
+          <h3>AGPL-3.0</h3>
+          <p>A cleanroom AGPL-3.0 fork with the licence intact. The whole client, the whole link, forever.</p>
+        </div>
+        <div class="feature-card" data-spotlight>
+          <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-monitor"/></svg></div>
+          <h3>Two targets, done well</h3>
+          <p>Windows x86_64 and Android arm64-v8a / armeabi-v7a. No platform list to maintain, no lowest common denominator.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</section>
+
+
+<section class="slide slide-close" data-slide data-label="Download">
+  <div class="slide-inner">
+    <span class="hero-close-mark brand-ink" aria-hidden="true"></span>
+
+    <h2 class="slide-title" style="margin-top: var(--space-6)">Ready to plug in?</h2>
+    <p class="slide-lead" style="margin-inline: auto">
+      Free, open source, offline by construction — download ChoshiDesk, plug the cable in, and the tablet becomes your second screen.
+    </p>
+
+    <div class="close-stats" aria-label="ChoshiDesk by the numbers">
+      <div class="close-stat"><span class="close-stat-num">20 B</span><span class="close-stat-label">per input packet</span></div>
+      <div class="close-stat"><span class="close-stat-num">4096</span><span class="close-stat-label">pressure levels</span></div>
+      <div class="close-stat"><span class="close-stat-num">0</span><span class="close-stat-label">accounts required</span></div>
+      <div class="close-stat"><span class="close-stat-num">100%</span><span class="close-stat-label">on the wire, not the cloud</span></div>
+    </div>
+
+    <div class="hero-actions">
+      <a class="btn btn-primary btn-lg" href="/ChoshiDesk/download/" data-dl-label>
+        <svg class="icon" aria-hidden="true"><use href="#icon-download"/></svg>
+        <span>Download ChoshiDesk</span>
+      </a>
+      <a class="btn btn-ghost btn-lg" href="/ChoshiDesk/docs/">
+        <svg class="icon" aria-hidden="true"><use href="#icon-book"/></svg>
+        Read the docs
+      </a>
+    </div>
+  </div>
+</section>
+
+</div>
+
+
+<div class="slide-rail" data-slide-rail role="navigation" aria-label="Page sections"></div>
+
+
+      </main>
+    </div>
+
+    
+    
+<footer class="content-footer site-footer-horizon">
+  <div class="footer-veil" aria-hidden="true"></div>
+
+  <div class="footer-grid">
+    <div class="footer-brand">
+      <a class="nav-brand" href="/ChoshiDesk/" style="padding: 0; margin-bottom: var(--space-4)">
+        <span class="brand-ink footer-brand-mark" aria-hidden="true"></span>
+        <span class="nav-brand-text">
+          <span class="nav-brand-name">CHOSHIDESK</span>
+          <span class="nav-brand-tagline"><span class="lang-ja">澄視デスク</span> — Your tablet, wired to your desk.</span>
+        </span>
+      </a>
+      <p>A wired second screen for Windows. An Android tablet becomes a real
+         monitor with pen pressure, tilt and ten-point touch — offline, account-free
+         and built entirely from the cable.</p>
+      <div class="footer-social" aria-label="Community">
+        <a class="footer-social-github" href="https://github.com/ValiantZippu/ChoshiDesk" target="_blank" rel="noopener" data-tooltip="Source, issues, releases">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-github"/></svg>
+          <span>GitHub</span>
+        </a>
+        <a class="footer-social-changelog" href="/ChoshiDesk/roadmap/" data-tooltip="What is shipped and what is next">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-milestone"/></svg>
+          <span>Roadmap</span>
+        </a>
+        <a class="footer-social-download" href="/ChoshiDesk/download/" data-tooltip="Get the app">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-download"/></svg>
+          <span>Download</span>
+        </a>
+      </div>
+      <p>
+        <span class="badge badge-accent">v0.1.0</span>
+        <span class="badge badge-muted">AGPL-3.0</span>
+      </p>
+    </div>
+
+    
+    <div class="footer-column">
+      <h4>Product</h4>
+      <ul>
+        
+        <li>
+          
+          <a href="/ChoshiDesk/">Features</a>
+          
+        </li>
+        
+        <li>
+          
+          <a href="/ChoshiDesk/roadmap/">Roadmap</a>
+          
+        </li>
+        
+        <li>
+          
+          <a href="/ChoshiDesk/download/">Download</a>
+          
+        </li>
+        
+        <li>
+          
+          <a href="/ChoshiDesk/install/">Install</a>
+          
+        </li>
+        
+      </ul>
+    </div>
+    
+    <div class="footer-column">
+      <h4>Documents</h4>
+      <ul>
+        
+        <li>
+          
+          <a href="/ChoshiDesk/docs/">Documentation</a>
+          
+        </li>
+        
+        <li>
+          
+          <a href="/ChoshiDesk/faq/">Q&amp;A</a>
+          
+        </li>
+        
+      </ul>
+    </div>
+    
+    <div class="footer-column">
+      <h4>Project</h4>
+      <ul>
+        
+        <li>
+          
+          <a href="/ChoshiDesk/about/">About</a>
+          
+        </li>
+        
+        <li>
+          
+          <a href="/ChoshiDesk/credits/">Credits</a>
+          
+        </li>
+        
+        <li>
+          
+          <a href="/ChoshiDesk/license/">License</a>
+          
+        </li>
+        
+        <li>
+          
+          <a href="/ChoshiDesk/privacy/">Privacy</a>
+          
+        </li>
+        
+      </ul>
+    </div>
+    
+    <div class="footer-column">
+      <h4>Community</h4>
+      <ul>
+        
+        <li>
+          
+          <a href="https://github.com/ValiantZippu/ChoshiDesk" target="_blank" rel="noopener">
+            <svg class="icon" aria-hidden="true"><use href="#icon-external"/></svg>GitHub
+          </a>
+          
+        </li>
+        
+        <li>
+          
+          <a href="https://github.com/ValiantZippu/ChoshiDesk/releases" target="_blank" rel="noopener">
+            <svg class="icon" aria-hidden="true"><use href="#icon-external"/></svg>Releases
+          </a>
+          
+        </li>
+        
+        <li>
+          
+          <a href="https://github.com/ValiantZippu/ChoshiDesk/issues" target="_blank" rel="noopener">
+            <svg class="icon" aria-hidden="true"><use href="#icon-external"/></svg>Issues
+          </a>
+          
+        </li>
+        
+      </ul>
+    </div>
+    
+  </div>
+
+  <div class="footer-bottom">
+    <span>&copy; <span data-year>2026</span> ChoshiDesk contributors</span>
+    <span class="lang-ja">澄視デスク</span>
+    <span>Built with Rust &amp; Flutter</span>
+    <span style="margin-left: auto">The website is an extension of the application.</span>
+  </div>
+</footer>
+  </div>
+
+  
+
+<dialog id="themeDialog" data-dialog aria-labelledby="themeDialogTitle">
+  <div class="dialog-header">
+    <div>
+      <h2 id="themeDialogTitle">Appearance</h2>
+      <p>Shape the site to your eyes — saved on this device.</p>
+    </div>
+    <button class="btn-icon dialog-close" type="button" data-close-dialog aria-label="Close">
+      <svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg>
+    </button>
+  </div>
+
+  <div class="dialog-body">
+
+    <div class="dialog-section">
+      <div class="dialog-section-head">
+        <span class="dialog-section-title">Base mode</span>
+        <span class="dialog-section-value" data-theme-mode-label>System</span>
+      </div>
+      <div class="theme-swatch-grid">
+        
+        <button class="theme-swatch" type="button" data-theme-base="oled"
+                style="--preview-bg: #000000; --preview-surface: #0A0A0A; --preview-border: #262626; --preview-accent: #E0E0E0">
+          <span class="theme-swatch-preview" aria-hidden="true">
+            <span class="theme-swatch-chrome"></span>
+            <span class="theme-swatch-block theme-swatch-block-hero"></span>
+            <span class="theme-swatch-row">
+              <span class="theme-swatch-block" style="flex: 2"></span>
+              <span class="theme-swatch-block" style="flex: 1"></span>
+            </span>
+          </span>
+          <span class="theme-swatch-meta">
+            <span class="theme-swatch-name">Black</span>
+            
+            <span class="theme-swatch-sub">AMOLED - signature</span>
+            
+          </span>
+        </button>
+        
+        <button class="theme-swatch" type="button" data-theme-base="dark"
+                style="--preview-bg: #141414; --preview-surface: #1E1E1E; --preview-border: #333333; --preview-accent: #E0E0E0">
+          <span class="theme-swatch-preview" aria-hidden="true">
+            <span class="theme-swatch-chrome"></span>
+            <span class="theme-swatch-block theme-swatch-block-hero"></span>
+            <span class="theme-swatch-row">
+              <span class="theme-swatch-block" style="flex: 2"></span>
+              <span class="theme-swatch-block" style="flex: 1"></span>
+            </span>
+          </span>
+          <span class="theme-swatch-meta">
+            <span class="theme-swatch-name">Gray</span>
+            
+          </span>
+        </button>
+        
+        <button class="theme-swatch" type="button" data-theme-base="light"
+                style="--preview-bg: #F5F5F5; --preview-surface: #FFFFFF; --preview-border: #DCDCDC; --preview-accent: #E0E0E0">
+          <span class="theme-swatch-preview" aria-hidden="true">
+            <span class="theme-swatch-chrome"></span>
+            <span class="theme-swatch-block theme-swatch-block-hero"></span>
+            <span class="theme-swatch-row">
+              <span class="theme-swatch-block" style="flex: 2"></span>
+              <span class="theme-swatch-block" style="flex: 1"></span>
+            </span>
+          </span>
+          <span class="theme-swatch-meta">
+            <span class="theme-swatch-name">Light</span>
+            
+          </span>
+        </button>
+        
+        <button class="theme-swatch" type="button" data-theme-base="sepia"
+                style="--preview-bg: #F4ECD8; --preview-surface: #E9DEC4; --preview-border: #CDBE9F; --preview-accent: #E0E0E0">
+          <span class="theme-swatch-preview" aria-hidden="true">
+            <span class="theme-swatch-chrome"></span>
+            <span class="theme-swatch-block theme-swatch-block-hero"></span>
+            <span class="theme-swatch-row">
+              <span class="theme-swatch-block" style="flex: 2"></span>
+              <span class="theme-swatch-block" style="flex: 1"></span>
+            </span>
+          </span>
+          <span class="theme-swatch-meta">
+            <span class="theme-swatch-name">Sepia</span>
+            
+            <span class="theme-swatch-sub">Paper</span>
+            
+          </span>
+        </button>
+        
+      </div>
+    </div>
+
+    <div class="dialog-section">
+      <div class="dialog-section-head">
+        <span class="dialog-section-title">Display</span>
+      </div>
+      <p class="dialog-section-desc">
+        Panels, bars and dialogs are softly translucent — the page glows through
+        them at all times. No toggles needed.
+      </p>
+    </div>
+
+    <div class="dialog-section">
+      <div class="dialog-section-head">
+        <span class="dialog-section-title">Topbar position</span>
+        <span class="dialog-section-value" data-topbar-pos-label>Top</span>
+      </div>
+      <div class="topbar-pos-grid" role="group" aria-label="Topbar position">
+        <button class="topbar-pos-btn" type="button" data-topbar-pos="top" aria-pressed="true">
+          <svg viewBox="0 0 40 28" aria-hidden="true"><rect x="6" y="3" width="28" height="6" rx="3"/></svg>
+          <span>Top</span>
+        </button>
+        <button class="topbar-pos-btn" type="button" data-topbar-pos="left" aria-pressed="false">
+          <svg viewBox="0 0 40 28" aria-hidden="true"><rect x="3" y="3" width="8" height="22" rx="3"/></svg>
+          <span>Left</span>
+        </button>
+        <button class="topbar-pos-btn" type="button" data-topbar-pos="right" aria-pressed="false">
+          <svg viewBox="0 0 40 28" aria-hidden="true"><rect x="29" y="3" width="8" height="22" rx="3"/></svg>
+          <span>Right</span>
+        </button>
+        <button class="topbar-pos-btn" type="button" data-topbar-pos="bottom" aria-pressed="false">
+          <svg viewBox="0 0 40 28" aria-hidden="true"><rect x="6" y="19" width="28" height="6" rx="3"/></svg>
+          <span>Bottom</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="dialog-section dialog-section-danger">
+      <button class="btn btn-ghost btn-sm" type="button" data-theme-reset>
+        <svg class="icon" aria-hidden="true"><use href="#icon-sync"/></svg>
+        Reset to defaults
+      </button>
+    </div>
+
+  </div>
+
+  <div class="dialog-actions">
+    <span class="dialog-actions-hint">Changes apply instantly</span>
+    <button class="btn btn-primary" type="button" data-close-dialog>Done</button>
+  </div>
+</dialog>
+
+<dialog id="commandPalette" class="palette" data-dialog aria-label="Search">
+  <div class="palette-input">
+    <svg class="icon" aria-hidden="true"><use href="#icon-search"/></svg>
+    <input type="search" placeholder="Search pages, documentation, wiki, guides…"
+           autocomplete="off" spellcheck="false" aria-label="Search the website" />
+    <button class="palette-scope-chip" type="button" hidden title="Click to clear the scope and search everything">
+      <svg class="icon" aria-hidden="true"><use href="#icon-filter"/></svg>
+      <span></span>
+    </button>
+    <kbd>Esc</kbd>
+  </div>
+  
+  <div class="palette-main-wrap">
+    <aside class="palette-hand palette-hand-left" data-hand-left aria-label="Search history"></aside>
+    <span class="palette-hand-node" aria-hidden="true"></span>
+    <div class="palette-body">
+      <div class="palette-body-inner">
+        <div class="palette-results" role="listbox" aria-label="Search results"></div>
+        <div class="palette-empty" hidden>No results found. Try a different search.</div>
+      </div>
+    </div>
+    <span class="palette-hand-node" aria-hidden="true"></span>
+    <aside class="palette-hand palette-hand-right" data-hand-right aria-label="Saved searches"></aside>
+  </div>
+  <div class="palette-footer">
+    <span class="flex gap-1 items-center"><kbd>&uarr;</kbd><kbd>&darr;</kbd> navigate</span>
+    <span class="flex gap-1 items-center"><kbd>Enter</kbd> open</span>
+    <span class="flex gap-1 items-center"><kbd>Esc</kbd> close</span>
+  </div>
+</dialog>
+
+  
+  <div class="page-wipe" aria-hidden="true"><span class="page-wipe-mark lang-ja">澄</span></div>
+  <div class="page-progress" aria-hidden="true"></div>
+
+  <script type="module" src="/ChoshiDesk/assets/scripts/main.js?v=1796410886"></script>
+  <script type="module" src="/ChoshiDesk/assets/scripts/theme.js?v=1796410886"></script>
+  <script type="module" src="/ChoshiDesk/assets/scripts/components.js?v=1796410886"></script>
+  <script type="module" src="/ChoshiDesk/assets/scripts/search.js?v=1796410886"></script>
+  <script type="module" src="/ChoshiDesk/assets/scripts/persistence.js?v=1796410886"></script>
+  <script type="module" src="/ChoshiDesk/assets/scripts/utils.js?v=1796410886"></script>
+  <script type="module" src="/ChoshiDesk/assets/scripts/dotrail.js?v=1796410886"></script>
+  
+  <script type="module" src="/ChoshiDesk/assets/scripts/slides.js?v=1796410886"></script>
+  <script type="module" src="/ChoshiDesk/assets/scripts/marquee.js?v=1796410886"></script>
+  <script type="module" src="/ChoshiDesk/assets/scripts/hero.js?v=1796410886"></script>
+  
+
+</body>
+</html>

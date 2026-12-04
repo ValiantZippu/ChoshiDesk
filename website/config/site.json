@@ -1,0 +1,31 @@
+{
+  "name": "ChoshiDesk",
+  "japaneseName": "澄視デスク",
+  "tagline": "Your tablet, wired to your desk.",
+  "description": "ChoshiDesk turns an Android tablet into a wired, pen-accurate second screen for Windows. One USB-C cable, no accounts, no cloud — every frame and every stylus sample stays on your desk.",
+  "keywords": [
+    "choshidesk", "second screen", "extended display", "android tablet",
+    "usb display", "adb", "windows ink", "stylus", "pen pressure",
+    "low latency", "offline", "open source", "pen display"
+  ],
+  "url": "https://valiantzippu.github.io/ChoshiDesk",
+  "basePath": "/ChoshiDesk/",
+  "repository": "https://github.com/ValiantZippu/ChoshiDesk",
+  "releasesUrl": "https://github.com/ValiantZippu/ChoshiDesk/releases",
+  "issuesUrl": "https://github.com/ValiantZippu/ChoshiDesk/issues",
+  "discussionsUrl": "https://github.com/ValiantZippu/ChoshiDesk/discussions",
+  "version": "0.1.0",
+  "license": {
+    "name": "AGPL-3.0",
+    "spdx": "AGPL-3.0-only",
+    "url": "https://www.gnu.org/licenses/agpl-3.0.html"
+  },
+  "locale": "en",
+  "social": {
+    "twitter": ""
+  },
+  "footer": {
+    "platforms": ["Windows", "Android"]
+  },
+  "githubPages": true
+}

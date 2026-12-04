@@ -833,5 +833,14 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("Keyboard mode", "કીબોર્ડ મોડ"),
         ("Enable Unicode input", "Unicode ઇનપુટ સક્ષમ કરો"),
         ("unicode-input-tip", "KeePassXC Auto-Type જેવા સાધનો દ્વારા મોકલાયેલ Unicode લખાણ કૅપ્ચર કરો. ઇનપુટ સ્રોત 1 જરૂરી છે."),
+        ("Black", "કાળો"),
+        ("Gray", "ભૂખરો"),
+        ("Sepia", "સેપિયા"),
+        ("Shader", ""),
+        ("Sharpness", ""),
+        ("Contrast", ""),
+        ("Black floor", ""),
+        ("Gamma", ""),
+        ("Saturation", ""),
     ].iter().cloned().collect();
 }

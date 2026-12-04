@@ -1,0 +1,124 @@
+{# Dialogs: appearance settings and the search palette. #}
+
+<dialog id="themeDialog" data-dialog aria-labelledby="themeDialogTitle">
+  <div class="dialog-header">
+    <div>
+      <h2 id="themeDialogTitle">Appearance</h2>
+      <p>Shape the site to your eyes — saved on this device.</p>
+    </div>
+    <button class="btn-icon dialog-close" type="button" data-close-dialog aria-label="Close">
+      <svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg>
+    </button>
+  </div>
+
+  <div class="dialog-body">
+
+    <div class="dialog-section">
+      <div class="dialog-section-head">
+        <span class="dialog-section-title">Base mode</span>
+        <span class="dialog-section-value" data-theme-mode-label>System</span>
+      </div>
+      <div class="theme-swatch-grid">
+        {% for mode in themes.baseModes %}
+        <button class="theme-swatch" type="button" data-theme-base="{{ mode.id }}"
+                style="--preview-bg: {{ mode.surface.background }}; --preview-surface: {{ mode.surface.surface }}; --preview-border: {{ mode.surface.border }}; --preview-accent: {{ themes.accents[0].primary }}">
+          <span class="theme-swatch-preview" aria-hidden="true">
+            <span class="theme-swatch-chrome"></span>
+            <span class="theme-swatch-block theme-swatch-block-hero"></span>
+            <span class="theme-swatch-row">
+              <span class="theme-swatch-block" style="flex: 2"></span>
+              <span class="theme-swatch-block" style="flex: 1"></span>
+            </span>
+          </span>
+          <span class="theme-swatch-meta">
+            <span class="theme-swatch-name">{{ mode.displayName }}</span>
+            {% if mode.description %}
+            <span class="theme-swatch-sub">{{ mode.description }}</span>
+            {% endif %}
+          </span>
+        </button>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="dialog-section">
+      <div class="dialog-section-head">
+        <span class="dialog-section-title">Display</span>
+      </div>
+      <p class="dialog-section-desc">
+        Panels, bars and dialogs are softly translucent — the page glows through
+        them at all times. No toggles needed.
+      </p>
+    </div>
+
+    <div class="dialog-section">
+      <div class="dialog-section-head">
+        <span class="dialog-section-title">Topbar position</span>
+        <span class="dialog-section-value" data-topbar-pos-label>Top</span>
+      </div>
+      <div class="topbar-pos-grid" role="group" aria-label="Topbar position">
+        <button class="topbar-pos-btn" type="button" data-topbar-pos="top" aria-pressed="true">
+          <svg viewBox="0 0 40 28" aria-hidden="true"><rect x="6" y="3" width="28" height="6" rx="3"/></svg>
+          <span>Top</span>
+        </button>
+        <button class="topbar-pos-btn" type="button" data-topbar-pos="left" aria-pressed="false">
+          <svg viewBox="0 0 40 28" aria-hidden="true"><rect x="3" y="3" width="8" height="22" rx="3"/></svg>
+          <span>Left</span>
+        </button>
+        <button class="topbar-pos-btn" type="button" data-topbar-pos="right" aria-pressed="false">
+          <svg viewBox="0 0 40 28" aria-hidden="true"><rect x="29" y="3" width="8" height="22" rx="3"/></svg>
+          <span>Right</span>
+        </button>
+        <button class="topbar-pos-btn" type="button" data-topbar-pos="bottom" aria-pressed="false">
+          <svg viewBox="0 0 40 28" aria-hidden="true"><rect x="6" y="19" width="28" height="6" rx="3"/></svg>
+          <span>Bottom</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="dialog-section dialog-section-danger">
+      <button class="btn btn-ghost btn-sm" type="button" data-theme-reset>
+        <svg class="icon" aria-hidden="true"><use href="#icon-sync"/></svg>
+        Reset to defaults
+      </button>
+    </div>
+
+  </div>
+
+  <div class="dialog-actions">
+    <span class="dialog-actions-hint">Changes apply instantly</span>
+    <button class="btn btn-primary" type="button" data-close-dialog>Done</button>
+  </div>
+</dialog>
+
+<dialog id="commandPalette" class="palette" data-dialog aria-label="Search">
+  <div class="palette-input">
+    <svg class="icon" aria-hidden="true"><use href="#icon-search"/></svg>
+    <input type="search" placeholder="Search pages, documentation, wiki, guides…"
+           autocomplete="off" spellcheck="false" aria-label="Search the website" />
+    <button class="palette-scope-chip" type="button" hidden title="Click to clear the scope and search everything">
+      <svg class="icon" aria-hidden="true"><use href="#icon-filter"/></svg>
+      <span></span>
+    </button>
+    <kbd>Esc</kbd>
+  </div>
+  {# One filter system: the scope chip (appears only when a section
+     opens the palette pre-scoped, e.g. the Documents hub). #}
+  <div class="palette-main-wrap">
+    <aside class="palette-hand palette-hand-left" data-hand-left aria-label="Search history"></aside>
+    <span class="palette-hand-node" aria-hidden="true"></span>
+    <div class="palette-body">
+      <div class="palette-body-inner">
+        <div class="palette-results" role="listbox" aria-label="Search results"></div>
+        <div class="palette-empty" hidden>No results found. Try a different search.</div>
+      </div>
+    </div>
+    <span class="palette-hand-node" aria-hidden="true"></span>
+    <aside class="palette-hand palette-hand-right" data-hand-right aria-label="Saved searches"></aside>
+  </div>
+  <div class="palette-footer">
+    <span class="flex gap-1 items-center"><kbd>&uarr;</kbd><kbd>&darr;</kbd> navigate</span>
+    <span class="flex gap-1 items-center"><kbd>Enter</kbd> open</span>
+    <span class="flex gap-1 items-center"><kbd>Esc</kbd> close</span>
+  </div>
+</dialog>

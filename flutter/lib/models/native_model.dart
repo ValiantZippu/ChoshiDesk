@@ -14,6 +14,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../common.dart';
 import '../generated_bridge.dart';
+import 'choshi_express_input.dart';
 
 final class RgbaFrame extends Struct {
   @Uint32()
@@ -80,7 +81,8 @@ class PlatformFFI {
   }
 
   bool registerEventHandler(
-      String eventName, String handlerName, HandleEvent handler, {bool replace = false}) {
+      String eventName, String handlerName, HandleEvent handler,
+      {bool replace = false}) {
     debugPrint('registerEventHandler $eventName $handlerName');
     var handlers = _eventHandlers[eventName];
     if (handlers == null) {
@@ -238,6 +240,7 @@ class PlatformFFI {
         appDir: _dir,
         customClientConfig: '',
       );
+      ChoshiExpressInput.startPolling();
     } catch (e) {
       debugPrintStack(label: 'initialize failed: $e');
     }

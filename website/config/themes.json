@@ -1,0 +1,96 @@
+{
+  "comment": "Mirrors styles/themes.css. Four monochrome worlds, no accent wheel. Black is the signature default; styles/themes.css must agree with these values.",
+  "baseModes": [
+    {
+      "id": "oled",
+      "displayName": "Black",
+      "description": "AMOLED - signature",
+      "surface": {
+        "background": "#000000",
+        "surface": "#0A0A0A",
+        "surfaceElevated": "#101010",
+        "surfaceInteractive": "#1A1A1A",
+        "border": "#262626",
+        "textPrimary": "#F2F2F2",
+        "textSecondary": "#A0A0A0",
+        "textMuted": "#6E6E6E",
+        "textInverse": "#000000"
+      },
+      "default": true
+    },
+    {
+      "id": "dark",
+      "displayName": "Gray",
+      "surface": {
+        "background": "#141414",
+        "surface": "#1E1E1E",
+        "surfaceElevated": "#242424",
+        "surfaceInteractive": "#2A2A2A",
+        "border": "#333333",
+        "textPrimary": "#F0F0F0",
+        "textSecondary": "#B4B4B4",
+        "textMuted": "#868686",
+        "textInverse": "#141414"
+      }
+    },
+    {
+      "id": "light",
+      "displayName": "Light",
+      "surface": {
+        "background": "#F5F5F5",
+        "surface": "#FFFFFF",
+        "surfaceElevated": "#FFFFFF",
+        "surfaceInteractive": "#FAFAFA",
+        "border": "#DCDCDC",
+        "textPrimary": "#1A1A1A",
+        "textSecondary": "#5E5E5E",
+        "textMuted": "#8E8E8E",
+        "textInverse": "#F5F5F5"
+      }
+    },
+    {
+      "id": "sepia",
+      "displayName": "Sepia",
+      "description": "Paper",
+      "surface": {
+        "background": "#F4ECD8",
+        "surface": "#E9DEC4",
+        "surfaceElevated": "#E1D5BD",
+        "surfaceInteractive": "#F7F1E6",
+        "border": "#CDBE9F",
+        "textPrimary": "#2C241B",
+        "textSecondary": "#6B5B45",
+        "textMuted": "#96866C",
+        "textInverse": "#F4ECD8"
+      }
+    }
+  ],
+  "accents": [
+    {
+      "id": "monochrome",
+      "displayName": "Monochrome",
+      "primary": "#E0E0E0",
+      "primaryDark": "#BDBDBD",
+      "secondary": "#9E9E9E",
+      "secondaryDark": "#757575",
+      "tertiary": "#616161",
+      "onPrimary": "#121212",
+      "onSecondary": "#121212",
+      "previewColors": ["#E0E0E0", "#9E9E9E", "#616161"],
+      "gradientStart": "#E0E0E0",
+      "gradientEnd": "#9E9E9E",
+      "default": true
+    }
+  ],
+  "semantic": {
+    "success": "#C2FC8B",
+    "warning": "#FEAB57",
+    "error": "#FF6B6B",
+    "info": "#7BC8FF",
+    "new": "#A78BFA"
+  },
+  "glass": {
+    "opacity": 0.8,
+    "blur": "20px"
+  }
+}

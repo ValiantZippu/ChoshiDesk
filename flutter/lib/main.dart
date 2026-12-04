@@ -24,6 +24,7 @@ import 'package:provider/provider.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'common.dart';
+import 'common/choshi_theme.dart';
 import 'consts.dart';
 import 'mobile/pages/home_page.dart';
 import 'mobile/pages/server_page.dart';
@@ -361,8 +362,7 @@ void _runApp(
       navigatorKey: globalKey,
       debugShowCheckedModeBanner: false,
       title: title,
-      theme: MyTheme.lightTheme,
-      darkTheme: MyTheme.darkTheme,
+      theme: MyTheme.themeFor(MyTheme.choshiMode),
       themeMode: themeMode,
       home: home,
       localizationsDelegates: const [
@@ -441,6 +441,8 @@ class _AppState extends State<App> with WidgetsBindingObserver {
         to = ThemeMode.light;
       }
       Get.changeThemeMode(to);
+      // Legacy "follow system": pick the palette for the new brightness.
+      MyTheme.applyStoredTheme();
       // Synchronize the window theme of the system.
       updateSystemWindowTheme();
       if (desktopType == DesktopType.main) {
@@ -498,8 +500,7 @@ class _AppState extends State<App> with WidgetsBindingObserver {
           title: isWeb
               ? '${bind.mainGetAppNameSync()} Web Client V2 (Preview)'
               : bind.mainGetAppNameSync(),
-          theme: MyTheme.lightTheme,
-          darkTheme: MyTheme.darkTheme,
+          theme: MyTheme.themeFor(MyTheme.choshiMode),
           themeMode: MyTheme.currentThemeMode(),
           home: isDesktop
               ? const DesktopTabPage()
@@ -556,9 +557,13 @@ Widget _keepScaleBuilder(BuildContext context, Widget? child) {
 _registerEventHandler() {
   if (isDesktop && desktopType != DesktopType.main) {
     platformFFI.registerEventHandler('theme', 'theme', (evt) async {
-      String? dark = evt['dark'];
-      if (dark != null) {
-        await MyTheme.changeDarkMode(MyTheme.themeModeFromString(dark));
+      final id = evt['dark'];
+      final mode = id is String ? choshiModeFromId(id) : null;
+      if (mode != null) {
+        // Another window switched modes; adopt the exact palette.
+        await MyTheme.changeChoshiMode(mode);
+      } else {
+        MyTheme.applyStoredTheme();
       }
     });
     platformFFI.registerEventHandler('language', 'language', (_) async {

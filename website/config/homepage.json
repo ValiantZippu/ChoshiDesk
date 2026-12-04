@@ -1,0 +1,37 @@
+{
+  "comment": "Editable homepage content. Change this file directly, then rebuild with `python build.py`.",
+  "announcement": {
+    "enabled": true,
+    "text": "Phase 1 landed — USB link inspection, the adb transport and Windows Ink injection are in the tree",
+    "url": "/roadmap/"
+  },
+  "hero": {
+    "kicker": "A second screen you can draw on",
+    "title": "Your tablet,",
+    "titleAccent": "wired to your desk.",
+    "lead": "ChoshiDesk turns an Android tablet into a real extended display for Windows — over one USB-C cable, with pen pressure, tilt and ten-point touch arriving as native Windows Ink.",
+    "primaryCta": { "label": "Download ChoshiDesk", "url": "/download/" },
+    "secondaryCta": { "label": "How the link works", "url": "/docs/link/transport/" }
+  },
+  "stats": [
+    { "value": 20, "suffix": " B", "label": "per express input packet" },
+    { "value": 120, "suffix": " Hz", "label": "panel refresh ceiling" },
+    { "value": 55, "suffix": " Mbps", "label": "encoded ceiling over USB 3" },
+    { "value": 0, "suffix": "", "label": "accounts, clouds or telemetry" }
+  ],
+  "marquee": [
+    "USB-C only",
+    "adb forward",
+    "Two lanes",
+    "4096-level pressure",
+    "Tilt",
+    "Ten-point touch",
+    "MTP untouched",
+    "Windows Ink",
+    "Offline",
+    "AGPL-3.0"
+  ],
+  "brand": {
+    "mark": "choshi-mark.svg"
+  }
+}

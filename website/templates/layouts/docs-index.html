@@ -1,0 +1,120 @@
+{# Documentation hub — the gallery. One place, category → subcategory:
+   every Documentation section as a card with its first documents peeking.
+   Search + tag filters above the wall. Shares the unified Documents sidebar. #}
+{% extends "base.html" %}
+
+{% block main_class %}is-fullwidth{% endblock %}
+
+{% block content %}
+<div class="docs-layout">
+  <aside class="docs-sidebar" aria-label="Documents">
+    <div class="docs-sidebar-head">
+      <span class="docs-sidebar-title">{{ page_title if page_title in ['Documentation', 'Project'] else 'Documents' }}</span>
+      <a class="docs-sidebar-home" href="{{ basePath }}" data-tooltip="Back to home">
+        <svg class="icon" aria-hidden="true"><use href="#icon-arrow-left"/></svg>
+      </a>
+    </div>
+
+    {% include "partials/docs-tree.html" %}
+
+    <div class="docs-sidebar-footer">
+      <a class="docs-link" href="{{ site.repository }}/tree/develop/website/content/docs" target="_blank" rel="noopener">
+        <svg class="icon" aria-hidden="true"><use href="#icon-github"/></svg>
+        <span>Source repository</span>
+      </a>
+    </div>
+  </aside>
+
+  <article class="docs-article">
+    <header class="docs-article-header docs-hub-hero">
+      <div class="docs-hub-hero-art" aria-hidden="true">
+        {% include "partials/hero-arch.html" %}
+      </div>
+      <span class="slide-kicker">Documents</span>
+      <h1>{{ page_title }}</h1>
+      <p class="docs-article-lead">{{ page_description }}</p>
+    </header>
+
+    {% if sections %}
+    <div class="docs-hub-controls">
+      <div class="search-bar">
+        <svg class="icon search-icon" aria-hidden="true"><use href="#icon-search"/></svg>
+        <input class="input" type="search" placeholder="Filter sections…"
+               aria-label="Filter documentation sections" data-filter-input data-filter-target="docsHubGallery" />
+      </div>
+      {% if hub_tags %}
+      <div class="docs-hub-tags" role="group" aria-label="Filter by first document" hidden data-hub-tags-row>
+        <button class="segmented-btn" type="button" data-hub-tag="*" aria-pressed="true">All</button>
+        {% for tag in hub_tags[:8] %}
+        <button class="segmented-btn" type="button" data-hub-tag="{{ tag.slug }}" aria-pressed="false">{{ tag.label }}</button>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <div class="docs-gallery" id="docsHubGallery" {% if sections %}data-filter-scope{% endif %}>
+      {% if sections %}
+      {% for entry in sections %}
+      <a class="docs-gallery-card" data-spotlight data-filter-item
+         data-hub-tags="{{ entry.pages[:2] | map(attribute='slug') | join(' ') }}"
+         href="{{ basePath }}docs/{{ entry.section.id }}/">
+        <div class="docs-gallery-meta">
+          <span>{{ entry.pages | length }} documents</span>
+          <svg class="icon docs-gallery-arrow" aria-hidden="true"><use href="#icon-arrow-right"/></svg>
+        </div>
+        <div class="docs-gallery-title">{{ entry.section.title }}</div>
+        <p class="docs-gallery-desc">{{ entry.section.description }}</p>
+        <div class="docs-gallery-pages">
+          {% for page in entry.pages[:4] %}
+          <span class="docs-gallery-chip">{{ page.title }}</span>
+          {% endfor %}
+          {% if entry.pages | length > 4 %}<span class="docs-gallery-chip is-more">+{{ entry.pages | length - 4 }}</span>{% endif %}
+        </div>
+      </a>
+      {% endfor %}
+      {% else %}
+      {{ content_html | safe }}
+      {% endif %}
+    </div>
+  </article>
+</div>
+
+{% if sections %}
+<script>
+(function () {
+  var active = '*';
+  var tags = document.querySelectorAll('[data-hub-tag]');
+  tags.forEach(function (tag) {
+    tag.addEventListener('click', function () {
+      tags.forEach(function (t) { t.setAttribute('aria-pressed', 'false'); });
+      tag.setAttribute('aria-pressed', 'true');
+      active = tag.getAttribute('data-hub-tag');
+      document.querySelectorAll('#docsHubGallery [data-hub-tags]').forEach(function (card) {
+        var match = active === '*' ||
+          (' ' + card.getAttribute('data-hub-tags') + ' ').indexOf(' ' + active + ' ') !== -1;
+        if (!match) card.hidden = true;
+        else if (!card.dataset.textHidden) card.hidden = false;
+      });
+    });
+  });
+
+  /* Smart search: the box filters the gallery live AND opens the full
+     palette on focus/Ctrl-K — one control, both behaviors. */
+  var input = document.querySelector('[data-filter-input]');
+  var kbd = document.querySelector('[data-hub-search-open]');
+  if (input && kbd) {
+    input.addEventListener('keydown', function (event) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        document.dispatchEvent(new CustomEvent('choshi:open-doc-search'));
+      }
+    });
+    kbd.addEventListener('click', function () {
+      document.dispatchEvent(new CustomEvent('choshi:open-doc-search'));
+    });
+  }
+})();
+</script>
+{% endif %}
+{% endblock %}

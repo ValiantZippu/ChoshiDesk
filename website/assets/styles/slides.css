@@ -1,0 +1,1482 @@
+/* ============================================================
+   CHOSHIDESK — Site shell
+
+   One navigation system for the whole site: the floating site bar
+   (partials/floatnav.html), which loads on every page from base.html.
+   There is no docked sidebar any more.
+
+   data-shell on <html> selects the content behaviour:
+     app         — an ordinary document (docs, wiki, FAQ, marketing)
+     immersive   — full-viewport slides that snap (layouts/landing.html)
+   ============================================================ */
+
+/* ---------------------- App shell (content pages) ---------------------- */
+
+/* The old shell was a `260px 1fr` grid whose first column was the sidebar.
+   With the sidebar gone a single child would land in that 260px column and
+   the content would be squeezed/cut — force one full-width column. */
+[data-shell="app"] .app-window {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  max-width: none;
+  min-height: 100dvh;
+  /* No top gap: the panel runs to the viewport top so there is no body
+     band for the floating pill to sit on — pill on panel, one surface. */
+  padding-top: 0;
+}
+
+[data-shell="app"] .content-panel {
+  position: relative;
+  border-top: none;
+  border-radius: 0 0 var(--radius-xl) var(--radius-xl);
+}
+
+/* The panel's side frames fade out across the top ~150px where they run
+   alongside the floating pill — no stray verticals competing with the
+   topbar. Thin surface veils over each edge; content padding keeps text
+   clear of them. */
+[data-shell="app"] .content-panel::before,
+[data-shell="app"] .content-panel::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  width: 4px;
+  height: 150px;
+  z-index: 5;
+  pointer-events: none;
+}
+[data-shell="app"] .content-panel::before {
+  left: 0;
+  background: linear-gradient(to bottom, var(--surface), transparent);
+}
+[data-shell="app"] .content-panel::after {
+  right: 0;
+  background: linear-gradient(to bottom, var(--surface), transparent);
+}
+
+[data-shell="app"] .content-main {
+  padding-top: calc(var(--floatnav-height) + var(--space-8));
+}
+
+[data-shell="app"] .nav-scrim {
+  display: none;
+}
+
+/* ---------------------- Immersive shell (slide pages) ---------------------- */
+
+[data-shell="immersive"] {
+  scroll-behavior: smooth;
+  scroll-padding-top: var(--floatnav-height);
+  scroll-snap-type: y proximity;
+}
+
+[data-shell="immersive"] .app-window {
+  display: block;
+  padding: 0;
+  max-width: none;
+  min-height: 0;
+}
+
+[data-shell="immersive"] .nav-scrim {
+  display: none;
+}
+
+[data-shell="immersive"] .content-panel {
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+
+[data-shell="immersive"] .content-main {
+  max-width: none;
+  padding: 0;
+}
+
+[data-shell="immersive"] .content-footer {
+  /* Same no-separator horizon as every other page. */
+  border-top: 0;
+  background: transparent;
+}
+
+/* Ink wash backdrop — replaces the app shell's soft accent glow. */
+[data-shell="immersive"] body {
+  background-image:
+    radial-gradient(90rem 55rem at 78% -12%, var(--accent-softer) 0%, transparent 62%),
+    radial-gradient(70rem 45rem at -8% 105%, var(--accent-softer) 0%, transparent 58%);
+}
+
+/* ---------------------- Floating site bar ---------------------- */
+
+.floatnav {
+  position: fixed;
+  inset: var(--space-4) 0 auto;
+  z-index: 70;
+  display: flex;
+  justify-content: center;
+  padding: 0 var(--space-4);
+  pointer-events: none;
+  /* Position changes (Appearance → Topbar position) glide the bar to
+     its new dock — one transition on inset properties. */
+  transition: inset var(--duration-slower) var(--ease-luxe);
+}
+
+/* --- Topbar position: top (default) / left / right / bottom ---
+   Side docks are a slim floating rail: fit-content height (never a
+   full-height glass slab), brand on top, links stacked, actions at
+   the foot. Content slides aside on EVERY page — body padding
+   reserves the rail — with the same luxe ease as the bar itself.
+   Bottom keeps the full bar centered; the scroll deck hops to the
+   TOP floor and flips its tooltips above (nothing hides, nothing
+   overlaps). */
+[data-topbar-pos="left"] .floatnav,
+[data-topbar-pos="right"] .floatnav {
+  inset: var(--space-4) var(--space-4);
+  padding: 0;
+  align-items: flex-start;
+}
+[data-topbar-pos="left"] .floatnav { justify-content: flex-start; }
+[data-topbar-pos="right"] .floatnav { justify-content: flex-end; }
+[data-topbar-pos="left"] .floatnav-inner,
+[data-topbar-pos="right"] .floatnav-inner {
+  width: 68px;
+  height: auto;
+  max-height: calc(100vh - var(--space-4) * 2);
+  overflow-y: auto;
+  scrollbar-width: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding: var(--space-4) 0;
+  gap: var(--space-4);
+}
+[data-topbar-pos="left"] .floatnav-inner::-webkit-scrollbar,
+[data-topbar-pos="right"] .floatnav-inner::-webkit-scrollbar { display: none; }
+/* Stack: brand, then links, then actions at the rail's foot. */
+[data-topbar-pos="left"] .floatnav-brand,
+[data-topbar-pos="right"] .floatnav-brand {
+  flex-direction: column;
+  gap: 4px;
+}
+[data-topbar-pos="left"] .floatnav-brand-text,
+[data-topbar-pos="right"] .floatnav-brand-text { display: none; }
+[data-topbar-pos="left"] .floatnav-links,
+[data-topbar-pos="right"] .floatnav-links {
+  flex-direction: column;
+  margin: 0;
+  width: 100%;
+  align-items: center;
+}
+[data-topbar-pos="left"] .floatnav-actions,
+[data-topbar-pos="right"] .floatnav-actions {
+  flex-direction: column;
+  margin: auto 0 0;
+  padding-top: var(--space-4);
+}
+/* Icon-first rail: labels hide, tooltips name things (sideways). */
+[data-topbar-pos="left"] .floatnav-link,
+[data-topbar-pos="right"] .floatnav-link {
+  font-size: 0;
+  gap: 0;
+  padding: 10px;
+  justify-content: center;
+}
+[data-topbar-pos="left"] .floatnav-cta span,
+[data-topbar-pos="right"] .floatnav-cta span { display: none; }
+
+/* Content gets out of the way on EVERY page — the body reserves the
+   rail column and reflows smoothly. Nothing is ever covered. */
+[data-topbar-pos="left"] body {
+  padding-left: calc(68px + var(--space-4) * 2 + var(--space-3));
+  transition: padding-left var(--duration-slower) var(--ease-luxe);
+}
+[data-topbar-pos="right"] body {
+  padding-right: calc(68px + var(--space-4) * 2 + var(--space-3));
+  transition: padding-right var(--duration-slower) var(--ease-luxe);
+}
+
+/* Bottom dock: full bar centered at the floor. The body reserves the
+   floor so the footer is never covered. */
+[data-topbar-pos="bottom"] .floatnav {
+  inset: auto 0 var(--space-4);
+  align-items: flex-end;
+}
+[data-topbar-pos="bottom"] body {
+  padding-bottom: calc(64px + var(--space-4) * 2);
+  transition: padding-bottom var(--duration-slower) var(--ease-luxe);
+}
+/* The scroll deck hops to the TOP floor and yields nothing — same
+   tools, same % readout, just docked under the bar's new home. */
+[data-topbar-pos="bottom"] .scroll-deck {
+  bottom: auto;
+  top: calc(64px + var(--space-4) * 2);
+}
+[data-topbar-pos="bottom"] .scroll-deck [data-tooltip]::after {
+  top: calc(100% + var(--space-2));
+  bottom: auto;
+}
+/* Docked rail/bottom: deck tooltips flip above so they're never cut. */
+[data-topbar-pos="left"] .scroll-deck [data-tooltip]::after,
+[data-topbar-pos="right"] .scroll-deck [data-tooltip]::after {
+  bottom: calc(100% + var(--space-2));
+  top: auto;
+}
+
+.floatnav-inner {
+  pointer-events: auto;
+  position: relative;
+  width: min(1240px, 100%);
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  /* Chrome tier (see tokens.css): deepest glass on the site. Only the
+     brand + nav links sit on it, each carrying a contrast halo. */
+  background: var(--glass-sheen), var(--glass-chrome-body);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  box-shadow: var(--shadow-float), var(--glass-rim);
+  transition: box-shadow var(--duration-base) var(--ease-out),
+    background-color var(--duration-base) var(--ease-out),
+    transform var(--duration-base) var(--ease-out);
+}
+
+/* Condensed while the visitor is scrolling (JS toggles .is-scrolled). */
+.floatnav.is-scrolled .floatnav-inner {
+  box-shadow: var(--shadow-float), 0 1px 0 var(--border-subtle) inset;
+}
+
+.floatnav-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--text-primary);
+  text-decoration: none;
+  flex-shrink: 0;
+}
+
+.floatnav-brand:hover { text-decoration: none; }
+
+.floatnav-logo {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-md);
+  flex-shrink: 0;
+}
+
+/* Smart logo: a true vector mark filled with currentColor — crisp at any
+   size, colored by CSS, theme-aware via tokens. The tile is a soft glass
+   plate with a hairline rim, echoing the topbar pill. */
+.floatnav-logo-smart {
+  display: grid;
+  place-items: center;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--surface-elevated) 72%, transparent), transparent 82%),
+    var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--text-primary);
+}
+.floatnav-logo-smart .brand-ink {
+  width: 25px;
+  transition: transform var(--duration-base) var(--ease-luxe);
+}
+.floatnav-brand:hover .floatnav-logo-smart {
+  color: var(--accent);
+}
+.floatnav-brand:hover .floatnav-logo-smart .brand-ink {
+  transform: scale(1.08) rotate(-4deg);
+}
+
+.floatnav-brand-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.floatnav-name {
+  font-weight: 700;
+  font-size: var(--text-sm);
+  letter-spacing: 0.18em;
+  text-shadow: var(--glass-text-halo);
+}
+
+.floatnav-tagline {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  font-family: var(--font-jp);
+  letter-spacing: 0.06em;
+}
+
+.floatnav-links {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-left: var(--space-4);
+}
+
+.floatnav-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  /* Bare glass: a halo of page background behind the glyphs keeps them
+     legible over anything scrolling underneath, with no color change. */
+  text-shadow: var(--glass-text-halo);
+  background: none;
+  border: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color var(--duration-base) var(--ease-out),
+    color var(--duration-base) var(--ease-out);
+}
+
+.floatnav-link:hover,
+.floatnav-link[aria-expanded="true"] {
+  background: var(--white-hover);
+  color: var(--text-primary);
+  text-decoration: none;
+}
+
+.floatnav-link.is-active {
+  color: var(--accent);
+}
+
+.floatnav-link .icon {
+  width: 14px;
+  height: 14px;
+  transition: transform var(--duration-base) var(--ease-out);
+}
+
+.floatnav-more { position: relative; }
+
+.floatnav-more-toggle[aria-expanded="true"] .icon { transform: rotate(180deg); }
+
+.floatnav-menu-group { min-width: 0; }
+
+.floatnav-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+/* Reading progress IS the pill's rim: the topbar's own stroke lights up
+   left-to-right as you scroll — faint tail, white-hot leading tip. A
+   hairline ring sitting exactly ON the border (not beside it), driven by
+   --p (a plain percentage, no layout) from main.js. */
+/* Guard: the rim only exists inside the pill. A stale page (progress
+   still a direct child of the header) hides it instead of drawing a
+   full-width strip across the viewport. */
+.floatnav-progress { display: none; }
+
+.floatnav-inner > .floatnav-progress {
+  display: block;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--accent) 0%, transparent),
+    var(--accent) 72%,
+    #ffffff
+  ) no-repeat;
+  background-size: var(--p, 0%) 100%;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  filter: drop-shadow(0 0 3px var(--accent-glow-strong, rgba(255, 255, 255, 0.35)));
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--duration-base) var(--ease-out);
+}
+
+.floatnav-inner > .floatnav-progress span { display: none; }
+
+/* Any real progress lights the rim; scroll back to top and it fades. */
+.floatnav-inner > .floatnav-progress.has-progress {
+  opacity: 1;
+}
+
+/* Section tips under the bar's inline links read from below (tooltip
+   position), so the glowing progress never collides with them. */
+.floatnav-link,
+.floatnav-more-toggle { overflow: visible; }
+
+
+/* ---------------------- Slide scaffolding ---------------------- */
+
+.slides {
+  display: flex;
+  flex-direction: column;
+}
+
+.slide {
+  position: relative;
+  min-height: 100vh;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  /* `safe` centering: with plain center, a slide taller than the viewport
+     overflows equally top and bottom and the top half is cut off. */
+  justify-content: safe center;
+  padding: calc(var(--floatnav-height) + var(--space-8)) var(--space-8) var(--space-12);
+  scroll-snap-align: start;
+  scroll-snap-stop: normal;
+}
+
+.slide-inner {
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+}
+
+/* Immersive deck: EVERY slide runs the same 1440px full-bleed column as
+   the hero — top and bottom edges align to the pixel. */
+body.is-immersive .slide .slide-inner { max-width: 1440px; }
+
+.slide.is-tall { justify-content: safe flex-start; }
+
+.slide-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-label);
+  color: var(--accent);
+  margin-bottom: var(--space-4);
+}
+
+.slide-kicker::before {
+  content: "";
+  width: 24px;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.6;
+}
+
+.slide-title {
+  font-size: clamp(32px, 4.4vw, 56px);
+  font-weight: 700;
+  letter-spacing: var(--tracking-heading);
+  line-height: 1.1;
+  margin: 0 0 var(--space-4);
+}
+
+.slide-lead {
+  font-size: var(--text-xl);
+  color: var(--text-secondary);
+  line-height: 1.55;
+  max-width: 62ch;
+  margin: 0 0 var(--space-6);
+}
+
+.slide-body {
+  color: var(--text-secondary);
+  max-width: 68ch;
+  line-height: 1.6;
+}
+
+/* ---------------------- Hero ---------------------- */
+
+/* Top-aligned like the product page hero — vertical centering left the
+   copy floating in dead space. The copy starts right under the topbar,
+   exactly where every other page hero begins. */
+.slide-hero {
+  overflow: clip;
+  justify-content: safe center;
+  padding-top: calc(var(--floatnav-height) + var(--space-4));
+}
+
+/* Hero entrance is pure CSS (not .reveal) so the headline can never be left
+   invisible by a failed/blocked scroll-reveal script. The entrance animates
+   the INK WRAPPER — never the masked container — so the mask raster stays
+   cached and the entrance cannot shimmer. */
+.slide-hero .hero-arch-ink {
+  animation: arch-in var(--duration-slower) var(--ease-out) both;
+}
+
+@keyframes arch-in {
+  from {
+    opacity: 0;
+    transform: translateY(26px) scale(1.015);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.slide-hero .hero-copy > * {
+  animation: rise-in var(--duration-slower) var(--ease-out) both;
+}
+
+.slide-hero .hero-copy > *:nth-child(2) { animation-delay: 90ms; }
+.slide-hero .hero-copy > *:nth-child(3) { animation-delay: 160ms; }
+.slide-hero .hero-copy > *:nth-child(4) { animation-delay: 230ms; }
+.slide-hero .hero-copy > *:nth-child(5) { animation-delay: 300ms; }
+
+.slide-hero .slide-inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: var(--space-12);
+  align-items: center;
+}
+
+/* Ink architecture — full-bleed backdrop art on the hero's right half.
+   Text stays on the left; the art's black plate vanishes via blend modes:
+   `screen` drops black on dark themes, `invert + multiply` drops the
+   inverted white plate on light themes. The left edge fades out under
+   the copy so type stays readable; a dark disc (the moon) sits behind
+   the rooftops. Pointer-transparent so it never steals clicks. */
+.hero-arch {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  /* ONE silhouette everywhere — the changelog hero's compact right-edge
+     castle: anchored to the content column's right edge, ~520px wide.
+     Pages that wrap the scene in their own art container (product,
+     download, about) re-anchor it inside that wrapper with the SAME
+     numbers. Only the home hero scales it up (scoped override below). */
+  width: min(52%, 520px);
+  height: min(100%, 520px);
+  margin: auto 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* Home hero uses the STANDARD cl-hero art — the exact same compact
+   castle, mask, and geometry as changelog/download/about. No poster
+   band, no special crop: one hero component site-wide. */
+
+/* Bottom veil: melts the rooftops into whatever theme sits below.
+   --bg is opaque on every base mode, so the fade always matches. */
+.hero-arch::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, transparent 66%, var(--bg));
+  pointer-events: none;
+}
+
+/* The moon disc is retired: at the compact castle size the halo read as
+   a weird ring behind the rooftops (and a blob on mid-gray). The ink
+   alone, melted into the page, is the scene. */
+.hero-arch::before {
+  content: "";
+  display: none;
+}
+
+/* Gray: NO solid disc at all — on the mid-gray page any filled circle
+   reads as a smudge. Instead: a thin luminous eclipse ring (paper-white,
+   screen-faint) that reads as moonlight behind the rooftops. */
+[data-base-mode="dark"] .hero-arch::before {
+  background:
+    radial-gradient(circle, transparent 54%, rgba(255, 255, 255, 0.11) 60%, rgba(255, 255, 255, 0.02) 67%, transparent 72%);
+}
+
+.hero-arch img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  /* Contain: the plate is transparent, so the whole rooftop shows
+     uncropped with no blend modes and no compositing cost. */
+  object-fit: contain;
+  /* Pagoda mass sits right; the long left fade keeps copy readable. */
+  object-position: 90% 50%;
+  /* ONE plate for every theme (user-supplied FINAL art): the ink is
+     pure black, so it renders AS-IS on dark and gray themes — black
+     ink on black paper, no inversion, no silver wash. Light keeps
+     black ink on paper; sepia warms it toward ink-brown. */
+  filter: none;
+  opacity: 0.88;
+}
+[data-base-mode="dark"] .hero-arch img {
+  filter: none;
+  opacity: 0.92;
+}
+[data-base-mode="oled"] .hero-arch img {
+  filter: none;
+  opacity: 0.85;
+}
+[data-base-mode="sepia"] .hero-arch img {
+  filter: sepia(0.55) contrast(0.95);
+  opacity: 0.9;
+}
+
+/* The left fade mask lives on the CONTAINER — which never animates and
+   never translates. A masked element re-rasterizes its mask every frame
+   it moves (the old shimmer); a static mask over moving children is one
+   cached raster, buttery at any drift speed. The mask is a two-axis
+   ellipse melt: soft on the left AND at the edges, so the ink dissolves
+   into the page instead of ending at a hard boundary. */
+/* The alpha melt is baked into the plates (elliptical fade, done once
+   at build time), so ONE gentle left fade is all the CSS mask needs —
+   no mask-composite layering, no visible boundary on any theme. */
+.hero-arch {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, black 45%);
+  mask-image: linear-gradient(to right, transparent 0, black 45%);
+}
+
+/* Home anchors the castle LEFT (mirrored composition), so its fade
+   lives on the RIGHT edge — the mask must mirror, not dissolve the
+   castle body. */
+.home-hero .hero-arch {
+  -webkit-mask-image: linear-gradient(to left, transparent 0, black 45%);
+  mask-image: linear-gradient(to left, transparent 0, black 45%);
+}
+
+/* Composite on the GPU during parallax only — no permanent layer
+   promotion, so text rasterizes at the live zoom and stays crisp. */
+.hero-arch img {
+  backface-visibility: hidden;
+}
+
+/* One plate everywhere — hide the legacy light-plate twin. */
+.hero-arch-light { display: none !important; }
+
+/* --- Interactive diorama: pointer parallax (scripts/hero.js) --- */
+
+/* The moon halo drifts on its own depth via custom props fed by JS.
+   The moon is ::before on the CONTAINER — drifting it moves the whole
+   raster, no repaint. (It reads opposite the ink for depth.) */
+.hero-arch.has-parallax::before {
+  translate: var(--moon-x, 0) var(--moon-y, 0);
+}
+
+/* Parallax translate targets the ink PLATE (the .hero-arch-ink wrapper,
+   one rasterized layer), not each <img>. */
+.hero-arch.has-parallax .hero-arch-ink { will-change: translate; }
+.hero-arch:not(.has-parallax) .hero-arch-ink { will-change: auto; }
+
+.hero-arch-ink {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+}
+
+.slide-hero .slide-inner {
+  position: relative;
+  z-index: 1;
+  display: block;
+  /* Full-bleed column like product/download (is-fullwidth = 1440px):
+     the hero PANEL sets the inner rhythm with its own padding, not
+     the column — that's what makes product feel immersive. */
+  max-width: 1440px;
+}
+
+/* The home hero is the cl-hero component — IDENTICAL geometry to
+   changelog/download. Only the title and castle scale up because home
+   is the front door; layout and alignment are shared. */
+.home-hero .hero-copy { max-width: 700px; }
+.home-hero .hero-title { font-size: clamp(46px, 5.6vw, 86px); }
+
+/* The visitor's platform chip lights up (set by platform detect). */
+.hero-platform.is-your-platform {
+  border-color: var(--accent);
+  color: var(--text-primary);
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent),
+    0 4px 18px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+/* Close-slide stat tiles: four quiet numbers that land the pitch. */
+.close-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--space-5);
+  width: 100%;
+  max-width: 900px;
+  margin: var(--space-10) auto var(--space-8);
+}
+.close-stat {
+  display: grid;
+  gap: 4px;
+  padding: var(--space-5);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xl);
+  background: var(--surface-elevated);
+}
+.close-stat-num {
+  font-size: var(--text-3xl);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  background: linear-gradient(160deg, var(--text-primary), color-mix(in srgb, var(--accent) 55%, var(--text-primary)));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.close-stat-label { font-size: var(--text-sm); color: var(--text-muted); }
+
+/* Product chapters inside slides: the EXACT product-page treatment —
+   deep rounded panels with the accent crown, ghost kanji, and the
+   hover kanji info cards. Nothing flattened. Generous padding: the
+   cards breathe inside the 1440px column. */
+.slide-chapter {
+  position: relative;
+  margin: 0;
+  padding: clamp(var(--space-10), 5.5vw, var(--space-16)) clamp(var(--space-8), 5.5vw, var(--space-20));
+  border: 1px solid var(--border);
+  border-top: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  border-radius: var(--radius-2xl);
+  background: linear-gradient(180deg,
+    var(--surface-raised, var(--surface-elevated)),
+    var(--surface) 72%);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+.slide-chapter .chapter-head { position: relative; max-width: 640px; margin-bottom: var(--space-6); }
+.slide-chapter .chapter-kicker {
+  display: inline-block;
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  color: var(--accent);
+  margin-bottom: var(--space-3);
+}
+.slide-chapter .chapter-head h2 {
+  font-size: clamp(30px, 3.6vw, 44px);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  margin: 0 0 var(--space-4);
+  text-wrap: balance;
+}
+.slide-chapter .chapter-head p { color: var(--text-secondary); line-height: 1.6; margin: 0; }
+.slide-chapter .chapter-ghost {
+  position: absolute;
+  top: 0.02em;
+  right: 0.04em;
+  font-family: var(--font-jp);
+  font-size: clamp(120px, 16vw, 210px);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.05em;
+  background: linear-gradient(160deg,
+    color-mix(in srgb, var(--accent) 34%, transparent),
+    color-mix(in srgb, var(--accent) 4%, transparent) 70%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  opacity: 1;
+  pointer-events: auto;
+  cursor: help;
+  user-select: none;
+  transition: opacity var(--duration-slow) var(--ease-out),
+    transform var(--duration-slow) var(--ease-luxe);
+}
+.slide-chapter .chapter-ghost:hover { opacity: 0.85; transform: translateY(-6px); }
+.chapter-flip.slide-chapter .chapter-head { margin-left: auto; text-align: right; }
+/* The h2 and kicker sit right; the paragraph stays left-aligned so the
+   prose keeps a clean reading edge instead of a ragged left margin. */
+.chapter-flip.slide-chapter .chapter-head p { text-align: left; }
+.chapter-flip.slide-chapter .chapter-ghost { right: auto; left: 0.04em; }
+/* Medallion icons + card rhythm — same as the product page. */
+.slide-chapter .feature-grid { gap: var(--space-8); }
+/* Four-card chapters read as a balanced 2×2, not a 3+1 orphan. */
+body.is-immersive .slide-chapter .feature-grid:has(.feature-card:nth-child(4):last-child) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+body.is-immersive .slide-chapter .feature-card { padding: clamp(var(--space-6), 2.4vw, var(--space-10)); }
+body.is-immersive .slide-chapter .feature-card h3 { font-size: var(--text-xl); }
+body.is-immersive .slide-chapter .feature-card p { font-size: var(--text-base); line-height: 1.7; max-width: 52ch; }
+.slide-chapter .feature-card .feature-icon {
+  width: 56px;
+  height: 56px;
+  padding: 13px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--accent-soft);
+  color: var(--accent);
+  margin-bottom: var(--space-4);
+  transition: box-shadow var(--duration-base) var(--ease-out),
+    border-color var(--duration-base) var(--ease-out),
+    transform var(--duration-base) var(--ease-spring);
+}
+.slide-chapter .feature-card .feature-icon .icon { width: 100%; height: 100%; }
+.slide-chapter .feature-card:hover .feature-icon {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  box-shadow: 0 6px 20px color-mix(in srgb, var(--accent) 14%, transparent);
+  transform: scale(1.06) rotate(-2deg);
+}
+.slide-chapter .feature-card h3 { margin: 0 0 var(--space-2); font-size: var(--text-lg); }
+.slide-chapter .feature-card p { margin: 0; line-height: 1.65; max-width: 44ch; }
+
+/* ---- The kanji info card: hovering a chapter ghost makes the ghost
+   PUSH its data out to the free side — the card slides out of the
+   glyph like ink pressed from a stamp. Spatial: card sits on the
+   ghost's open flank (left ghosts push left, flipped ghosts push
+   right), vertical center locked to the glyph. ---- */
+.kanji-info {
+  position: absolute;
+  z-index: 40;
+  width: 272px;
+  padding: var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-elevated);
+  box-shadow: var(--shadow-card);
+  pointer-events: none;
+  opacity: 0;
+  scale: 0.96 0.94;
+  translate: -14px 0;
+  transition: opacity 260ms var(--ease-out),
+    translate 340ms var(--ease-luxe),
+    scale 340ms var(--ease-luxe);
+}
+/* The ghost itself reacts: as the info slides out of its flank, the
+   big glyph recedes — attention transfers to the reading, not the
+   picture. A hand-off, not a popup covering a picture. */
+.chapter-ghost {
+  transition: opacity var(--duration-slow) var(--ease-out),
+    filter var(--duration-slow) var(--ease-out),
+    translate var(--duration-slow) var(--ease-luxe);
+}
+.chapter-ghost.is-drained {
+  opacity: 0.16;
+  filter: blur(2px);
+  translate: 0 -6px;
+}
+.kanji-info-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+}
+.kanji-info-glyph {
+  font-family: var(--font-jp);
+  font-size: 44px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--text-primary);
+}
+.kanji-info-meaning { font-size: var(--text-base); font-weight: 700; color: var(--accent); }
+.kanji-info-reading {
+  display: block;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  margin-bottom: var(--space-3);
+}
+.kanji-info-reading .lang-ja { color: var(--text-primary); }
+.kanji-info-words { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.kanji-info-words span {
+  font-size: var(--text-sm);
+  padding: 2px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
+}
+.kanji-info-words span .lang-ja { color: var(--text-primary); font-weight: 600; }
+
+/* (The old is-bleed home special-casing is retired — home now uses the
+   same hero placement as every interior page.) */
+
+/* Smart platform chips: per-OS icon chips in the hero. Hover = tooltip
+   with the exact download formats; click = download page. They feel
+   like real controls, not dead text. */
+.hero-platform {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform var(--duration-fast) var(--ease-luxe),
+    color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
+}
+.hero-platform .icon { width: 14px; height: 14px; opacity: 0.85; }
+.hero-platform:hover {
+  transform: translateY(-2px);
+  color: var(--text-primary);
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
+  background: var(--accent-soft);
+}
+.hero-platform-more { cursor: default; }
+
+/* Hero badges flip their tooltips above: below would dive straight
+   into the Download buttons row. */
+.hero-badges [data-tooltip]::after {
+  top: auto;
+  bottom: calc(100% + var(--space-2));
+  transform: translateX(-50%) translateY(4px);
+}
+.hero-badges [data-tooltip]:hover::after,
+.hero-badges [data-tooltip]:focus-visible::after {
+  transform: translateX(-50%) translateY(0);
+}
+
+/* Closing-slide brush mark. img is display:block site-wide, so the
+   parent's text-align can't center it — auto margins do. */
+.hero-close-mark {
+  display: block;
+  width: clamp(150px, 20vw, 240px);
+  height: auto;
+  margin: 0 auto var(--space-6);
+}
+
+/* Pale themes: no moon disc (retired) — nothing extra behind the ink. */
+
+
+
+/* Display glyph — a filled ink watermark in the Mincho stack. Deliberately
+   NOT an outline: a 1px text-stroke on a full-size glyph reads as a technical
+   drawing, not brushwork. Kept for the closing slide; the hero no longer
+   uses it. */
+.hero-mark {
+  font-family: var(--font-jp);
+  font-size: clamp(120px, 17vw, 260px);
+  line-height: 0.9;
+  font-weight: 600;
+  display: inline-block;
+  background: linear-gradient(
+    155deg,
+    color-mix(in srgb, var(--text-primary) 20%, transparent) 0%,
+    color-mix(in srgb, var(--accent) 30%, transparent) 55%,
+    color-mix(in srgb, var(--accent) 8%, transparent) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  user-select: none;
+}
+
+.hero-latin {
+  display: block;
+  font-size: clamp(13px, 1.4vw, 18px);
+  letter-spacing: 0.5em;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  margin-top: var(--space-4);
+}
+
+.hero-copy {
+  position: relative;
+  z-index: 1;
+  max-width: 620px;
+}
+
+.hero-title {
+  font-size: clamp(44px, 6vw, 84px);
+  font-weight: 700;
+  line-height: 1.04;
+  letter-spacing: -0.028em;
+  margin: 0 0 var(--space-6);
+}
+
+.hero-title em {
+  font-style: normal;
+  color: var(--accent);
+}
+
+.hero-lead {
+  font-size: var(--text-xl);
+  color: var(--text-secondary);
+  line-height: 1.55;
+  margin: 0 0 var(--space-8);
+}
+
+.hero-badges {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-6);
+  overflow-x: clip;
+}
+/* Compact badge type so all seven platform badges share one line
+   inside the copy column; wrapping returns on small screens. */
+.hero-badges .badge {
+  font-size: 12px;
+  padding: 3px 10px;
+  flex: none;
+}
+@media (max-width: 720px) {
+  .hero-badges { flex-wrap: wrap; }
+}
+
+.hero-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.hero-meta a { color: var(--text-secondary); }
+
+.hero-meta a:hover { color: var(--accent); text-decoration: none; }
+
+/* Scroll cue at the bottom of the first slide. */
+.slide-cue {
+  position: absolute;
+  left: 50%;
+  bottom: var(--space-8);
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--text-muted);
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.slide-cue .icon {
+  width: 18px;
+  height: 18px;
+  animation: scroll-down-hint 2.4s var(--ease-in-out) infinite;
+}
+
+/* ---------------------- Section rail (Notion-style) ----------------------
+   Rest state: a quiet column of small dots with the section name shown.
+   Hover (a beat later): the rail unfolds into the full section list.
+*/
+
+.slide-rail {
+  position: fixed;
+  right: var(--space-4);
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 65;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border-radius: var(--radius-lg);
+  background: transparent;
+  /* Perf: blur composites every frame while scrolled — the rail's frosted
+     moment is not worth the hitch. Tint-only frosted look. */
+  transition: background var(--duration-slow) var(--ease-out),
+    border-color var(--duration-slow) var(--ease-out),
+    box-shadow var(--duration-slow) var(--ease-out);
+  border: 1px solid transparent;
+}
+
+.slide-rail:hover,
+.slide-rail:focus-within {
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  border-color: var(--border);
+  box-shadow: var(--shadow-card);
+}
+
+.slide-rail-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  cursor: pointer;
+  justify-content: flex-end;
+  transition: width var(--duration-slow) var(--ease-luxe),
+    background-color var(--duration-base) var(--ease-out);
+}
+
+.slide-rail:hover .slide-rail-item,
+.slide-rail:focus-within .slide-rail-item {
+  width: 168px;
+  justify-content: flex-start;
+  padding: 0 var(--space-2);
+}
+
+.slide-rail-item:hover { background: var(--white-hover, color-mix(in srgb, var(--text-primary) 6%, transparent)); }
+
+/* The dot: a small square-turning-rounded-rect marker, on-theme. */
+.slide-rail-item::before {
+  content: "";
+  position: absolute;
+  right: 50%;
+  transform: translate(50%, 0);
+  width: 8px;
+  height: 8px;
+  border-radius: 3px;
+  background: var(--border);
+  transition: background-color var(--duration-base) var(--ease-out),
+    transform var(--duration-base) var(--ease-out),
+    opacity var(--duration-base) var(--ease-out),
+    border-radius var(--duration-base) var(--ease-out);
+}
+
+.slide-rail:hover .slide-rail-item::before,
+.slide-rail:focus-within .slide-rail-item::before {
+  right: auto;
+  left: var(--space-2);
+  transform: none;
+  width: 5px;
+  height: 18px;
+  border-radius: 3px;
+}
+
+.slide-rail-item:hover::before { background: var(--text-secondary); }
+
+.slide-rail-item.is-active::before { background: var(--accent); }
+
+/* The label: always legible in rest state (a beat of hover reveals all). */
+.slide-rail-item::after {
+  content: attr(data-label);
+  position: absolute;
+  right: calc(100% + var(--space-3));
+  top: 50%;
+  transform: translateY(-50%) translateX(4px);
+  white-space: nowrap;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--surface-elevated);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--duration-base) var(--ease-out),
+    transform var(--duration-base) var(--ease-out);
+}
+
+.slide-rail-item:hover::after,
+.slide-rail-item:focus-visible::after {
+  opacity: 1;
+  transform: translateY(-50%) translateX(0);
+}
+
+/* Expanded state: label sits inline, the floating tooltip disappears. */
+.slide-rail:hover .slide-rail-item::after,
+.slide-rail:focus-within .slide-rail-item::after {
+  content: "";
+  display: none;
+}
+
+.slide-rail-item .rail-label {
+  display: block;
+  margin-left: var(--space-3);
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0;
+  transform: translateX(-6px);
+  transition: opacity var(--duration-slow) var(--ease-out) 40ms,
+    transform var(--duration-slow) var(--ease-out) 40ms;
+}
+
+.slide-rail:hover .rail-label,
+.slide-rail:focus-within .rail-label {
+  opacity: 1;
+  transform: none;
+}
+
+.slide-rail-item.is-active .rail-label { color: var(--text-primary); font-weight: 600; }
+
+/* ---------------------- Dot popup bar on content pages ----------------------
+   dotrail.js clones the .slide-rail on every page from the page's own
+   headings. Same interaction, tuned to content: sits INSIDE the viewport
+   (never clipped by the rounded content panel), narrower rows so long
+   section titles fit, and the panel caps its height. */
+
+.slide-rail[data-dot-rail] {
+  /* Sit clearly INSIDE the rounded content panel — the old rail kissed the
+     panel edge and read as "outside the section". */
+  right: var(--space-4);
+}
+
+.slide-rail[data-dot-rail] .slide-rail-item {
+  width: 24px;
+  height: 24px;
+}
+
+.slide-rail[data-dot-rail]:hover .slide-rail-item,
+.slide-rail[data-dot-rail]:focus-within .slide-rail-item {
+  width: 220px;
+}
+
+/* Long pages only (JS adds .is-many at 10+ sections): the unfolded list
+   becomes two columns so tall pages stay compact. Short pages always
+   unfold as a single column, however wide the viewport. */
+@media (min-width: 901px) {
+  .slide-rail[data-dot-rail].is-many:hover .slide-rail-item,
+  .slide-rail[data-dot-rail].is-many:focus-within .slide-rail-item {
+    width: 240px;
+  }
+
+  .slide-rail[data-dot-rail].is-many:hover,
+  .slide-rail[data-dot-rail].is-many:focus-within {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 var(--space-3);
+    padding: var(--space-3);
+  }
+}
+
+.slide-rail[data-dot-rail] {
+  max-height: min(70dvh, 560px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.slide-rail[data-dot-rail]::-webkit-scrollbar { display: none; }
+
+@media (max-width: 900px) {
+  .slide-rail[data-dot-rail] { display: none; }
+}
+
+/* ---------------------- Slide layouts ---------------------- */
+
+.slide-grid {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.slide-grid.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.slide-grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+.slide-split {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  gap: var(--space-12);
+  align-items: center;
+}
+
+.slide-split.is-reversed > :first-child { order: 2; }
+
+.slide-panel {
+  padding: var(--space-6);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--surface);
+}
+
+.slide-note {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--border);
+  border-left: 2px solid var(--accent);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  margin-top: var(--space-6);
+}
+
+.slide-note .icon {
+  width: 18px;
+  height: 18px;
+  color: var(--accent);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+/* Closing slide */
+.slide-close { text-align: center; }
+
+.slide-close .slide-inner { max-width: 780px; }
+
+.slide-close .hero-actions { justify-content: center; }
+
+/* ---------------------- Responsive ---------------------- */
+
+@media (max-width: 1100px) {
+  .slide-hero .slide-inner {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-8);
+  }
+
+  /* Small screens: the rooftops become a dim full-cover atmosphere
+     behind the copy instead of a right-half backdrop. */
+  .hero-arch {
+    width: 100%;
+    height: 100%;
+    opacity: 0.38;
+  }
+
+  .hero-arch img {
+    object-position: center 30%;
+    -webkit-mask-image: linear-gradient(to bottom, black 30%, transparent 95%);
+    mask-image: linear-gradient(to bottom, black 30%, transparent 95%);
+  }
+
+  .hero-mark { font-size: clamp(90px, 22vw, 170px); }
+
+  .slide-split {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-8);
+  }
+
+  .slide-split.is-reversed > :first-child { order: 0; }
+}
+
+@media (max-width: 900px) {
+  /* Panel stays flush to the viewport top here too — no body band. */
+  [data-shell="app"] .app-window { padding-top: 0; }
+  [data-shell="app"] .content-panel {
+    border-top: none;
+    border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  }
+  [data-shell="app"] .content-main {
+    padding-top: calc(var(--floatnav-height) + var(--space-6));
+  }
+
+  /* Side navigation would eat the content width — drop to a single column
+     and let the bar's More menu carry the rest of the navigation. */
+  .floatnav { inset: var(--space-3) 0 auto; padding: 0 var(--space-3); }
+
+  .floatnav-brand-text { display: none; }
+
+  .floatnav-links { margin-left: var(--space-2); }
+
+  .floatnav-links > .floatnav-link:not(.floatnav-more-toggle) { display: none; }
+
+  .floatnav-menu {
+    grid-template-columns: minmax(0, 1fr);
+    /* Small screens: the menu must fit under the bar, not clip. */
+    position: fixed;
+    top: calc(var(--floatnav-height) + var(--space-4));
+    left: var(--space-3);
+    right: var(--space-3);
+    transform: none;
+    width: auto;
+    max-height: calc(100dvh - var(--floatnav-height) - var(--space-8));
+    overflow-y: auto;
+    transform: translateY(-6px);
+  }
+
+  .floatnav-more.is-open .floatnav-menu {
+    transform: translateY(0);
+  }
+
+  .slide {
+    padding: calc(var(--floatnav-height) + var(--space-8)) var(--space-5) var(--space-12);
+  }
+
+  .slide-grid.cols-2,
+  .slide-grid.cols-3 { grid-template-columns: minmax(0, 1fr); }
+
+  .slide-rail {
+    right: auto;
+    left: 50%;
+    top: auto;
+    bottom: var(--space-3);
+    transform: translateX(-50%);
+    flex-direction: row;
+  }
+
+  .slide-cue { display: none; }
+}
+
+@media (max-width: 560px) {
+  .floatnav-cta span { display: none; }
+  .slide-lead,
+  .hero-lead { font-size: var(--text-lg); }
+}
+
+/* ---------------------- Motion preferences ---------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  [data-shell="immersive"] { scroll-behavior: auto; }
+  .slide-cue .icon { animation: none; }
+}
+
+body.reduce-motion .slide-cue .icon { animation: none; }
+
+/* ============================================================
+   Home hero: the diorama owns the left column, the copy the right,
+   and the capability strip runs across the foot of both. The shared
+   .cl-hero-art is an absolutely-placed plate built for a raster
+   castle; on the landing it becomes a real grid cell so the drawing
+   can never sit under a headline. Everything is capped to the
+   viewport, so the poster never spills past its slide.
+   ============================================================ */
+.home-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
+  align-items: center;
+  column-gap: clamp(var(--space-6), 3.5vw, var(--space-12));
+  margin-bottom: 0;
+  padding: 0 var(--space-8) 0 0;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+}
+.home-hero .cl-hero-art {
+  position: relative;
+  inset: auto;
+  grid-area: 1 / 1;
+  width: min(100%, 520px, 58vh);
+  height: auto;
+  aspect-ratio: 1 / 1;
+  justify-self: center;
+  align-self: center;
+  color: var(--text-primary);
+  opacity: 1;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+.home-hero .cl-hero-art .hero-arch {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+.home-hero .hero-copy {
+  position: relative;
+  z-index: 2;
+  grid-area: 1 / 2;
+  margin: 0;
+  max-width: 720px;
+}
+.home-hero .hero-title { font-size: clamp(38px, 4.4vw, 64px); }
+/* Home hero actions hug the copy column (the shared .hero-actions is
+   centered for the close-slide hero — here centered looks detached). */
+.home-hero .hero-actions,
+.home-hero .hero-meta { justify-content: flex-start; }
+.home-hero .hero-actions { gap: var(--space-3); }
+/* The capability strip is a full-width foot, not part of the copy. */
+.home-hero .home-marquee {
+  grid-column: 1 / -1;
+  margin: var(--space-6) 0 0;
+}
+@media (max-width: 1024px) {
+  .home-hero {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--space-6);
+    text-align: left;
+  }
+  .home-hero .cl-hero-art { display: none; }
+  .home-hero .hero-copy,
+  .home-hero .home-marquee { grid-area: auto; max-width: none; }
+  .home-hero .home-marquee { margin-top: var(--space-6); }
+}
+
+/* Inline desk diorama (partials/hero-arch.html): a drawn scene instead of
+   a raster plate, so it stays crisp on any panel and follows currentColor. */
+.hero-arch .hero-arch-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  backface-visibility: hidden;
+}

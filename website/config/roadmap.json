@@ -1,0 +1,182 @@
+{
+  "comment": "Roadmap phases for /roadmap/. Narrative detail lives in CHOSHI_DOCS.md; this file is the curated public projection.",
+  "phases": [
+    {
+      "kicker": "Phase 0",
+      "title": "A clean fork",
+      "summary": "Start from the upstream AGPL-3.0 client tree, keep what is proven — encryption, rendezvous, file transfer, tunnelling — and cut the targets that are not part of this product.",
+      "status": "done",
+      "status_label": "Shipped",
+      "track": "shipped",
+      "progress": 100,
+      "entries": [
+        {
+          "state": "done",
+          "text": "Windows x86_64 and Android arm64-v8a / armeabi-v7a only; iOS dropped"
+        },
+        {
+          "state": "done",
+          "text": "Package id com.valiantzippu.choshidesk, AGPL-3.0 notices intact"
+        },
+        {
+          "state": "done",
+          "text": "Upstream sessions, file transfer and tunnelling left untouched"
+        }
+      ],
+      "links": []
+    },
+    {
+      "kicker": "Phase 1",
+      "title": "The wired link and the pen",
+      "summary": "A second screen is only useful if it is fast and if the stylus feels native. Phase 1 builds the transport, measures the cable, and speaks Windows Ink.",
+      "status": "done",
+      "status_label": "Shipped",
+      "track": "shipped",
+      "progress": 100,
+      "entries": [
+        {
+          "state": "done",
+          "text": "USB link inspected through hub IOCTLs, not guessed from a port number"
+        },
+        {
+          "state": "done",
+          "text": "Dual-lane adb forward: a bulk lane for video and audio, a TCP_NODELAY lane for input"
+        },
+        {
+          "state": "done",
+          "text": "Twenty-byte express input packet, packed and fixed-size"
+        },
+        {
+          "state": "done",
+          "text": "Synthetic pen (4096 levels of pressure, tilt, barrel, eraser) and ten-point touch"
+        },
+        {
+          "state": "done",
+          "text": "HID passthrough for devices that must arrive as raw input"
+        }
+      ],
+      "links": [
+        {
+          "title": "How the link works",
+          "url": "/docs/link/transport/"
+        },
+        {
+          "title": "Pen and touch",
+          "url": "/docs/ink/pen-and-touch/"
+        }
+      ]
+    },
+    {
+      "kicker": "Phase 2",
+      "title": "A monitor that exists",
+      "summary": "Windows has to believe there is a real second panel attached. That means a virtual display driver with a persistent EDID, and an audio endpoint that shares the video clock.",
+      "status": "doing",
+      "status_label": "In progress",
+      "track": "building",
+      "progress": 75,
+      "entries": [
+        {
+          "state": "done",
+          "text": "IddCx virtual display driver, enumerated as CHOSHI_VDD_01"
+        },
+        {
+          "state": "done",
+          "text": "Persistent 16:10 EDID at 2560x1600, 60 Hz and 120 Hz"
+        },
+        {
+          "state": "done",
+          "text": "Per-monitor DPI reported to the shell so windows scale correctly on the tablet"
+        },
+        {
+          "state": "todo",
+          "text": "Virtual render endpoint carrying 48 kHz stereo Opus locked to the video clock"
+        }
+      ],
+      "links": []
+    },
+    {
+      "kicker": "Phase 3",
+      "title": "Honest latencies",
+      "summary": "A cheap cable negotiates USB 2.0 and quietly ruins the stream. The encoder is told the real ceiling instead of discovering it through dropped frames.",
+      "status": "done",
+      "status_label": "Shipped",
+      "track": "shipped",
+      "progress": 100,
+      "entries": [
+        {
+          "state": "done",
+          "text": "Fifty-millisecond telemetry acknowledgement from the tablet"
+        },
+        {
+          "state": "done",
+          "text": "Adaptive bitrate controller fed by the acknowledgement, not by frame drops"
+        },
+        {
+          "state": "done",
+          "text": "Hard ceiling from the measured link: 22 Mbps on USB 2.0, 55 Mbps on USB 3"
+        },
+        {
+          "state": "done",
+          "text": "Visible badge when the cable, not the tablet, is the limit"
+        }
+      ],
+      "links": []
+    },
+    {
+      "kicker": "Phase 4",
+      "title": "One identity",
+      "summary": "Chiru, four monochrome worlds and a home screen that reads like the rest of the suite — the same tokens the website is built from.",
+      "status": "done",
+      "status_label": "Shipped",
+      "track": "shipped",
+      "progress": 100,
+      "entries": [
+        {
+          "state": "done",
+          "text": "Chiru as the single display face, Latin and Japanese in one family"
+        },
+        {
+          "state": "done",
+          "text": "Black, Gray, Light and Sepia themes defined once and shared by app and site"
+        },
+        {
+          "state": "done",
+          "text": "Home screen rebuilt around the link: cable state, measured speed, pen status"
+        },
+        {
+          "state": "done",
+          "text": "Android GLES CAS / OLED shader with live contrast, gamma and saturation sliders"
+        },
+        {
+          "state": "done",
+          "text": "No Material ripples, FABs or accent hues — the suite geometry, not a component kit"
+        }
+      ],
+      "links": []
+    },
+    {
+      "kicker": "Phase 5",
+      "title": "Something you can keep",
+      "summary": "Signing, installers, an update path that cannot strand a user, and documentation that survives someone else reading it.",
+      "status": "future",
+      "status_label": "Planned",
+      "track": "future",
+      "progress": null,
+      "entries": [
+        {
+          "state": "todo",
+          "text": "Signed Windows installer and a portable build"
+        },
+        {
+          "state": "todo",
+          "text": "Android APK with the ffi package kept exactly as the JNI bridge expects"
+        },
+        {
+          "state": "todo",
+          "text": "First-run wizard: install the driver, authorise adb, verify the pen"
+        }
+      ],
+      "links": []
+    }
+  ]
+}

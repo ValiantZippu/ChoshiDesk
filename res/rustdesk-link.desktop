@@ -1,7 +1,7 @@
 [Desktop Entry]
-Name=RustDesk
+Name=ChoshiDesk
 NoDisplay=true
-MimeType=x-scheme-handler/rustdesk;
+MimeType=x-scheme-handler/rustdesk;x-scheme-handler/choshidesk;
 TryExec=rustdesk
 Exec=rustdesk %u
 Icon=rustdesk

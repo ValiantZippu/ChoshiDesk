@@ -178,6 +178,19 @@ impl<'a> StaticRefresh<'a> {
         }
     }
 
+    /// Re-opens the repeat budget after pointer input stops, so one refinement
+    /// pass replaces the motion frame with a clean one. A session that has not
+    /// encoded anything yet is left alone.
+    pub(super) fn request_sharp_frame(&mut self) {
+        if !self.source_ready {
+            return;
+        }
+        self.repeat_output_counter = 0;
+        self.repeat_output_limit = 0;
+        self.repeat_no_outputs = 0;
+        self.repeat_failures = 0;
+    }
+
     pub(super) fn try_encode(
         &mut self,
         yuv: &[u8],
@@ -442,6 +455,55 @@ mod tests {
         refresh.elapsed_since_encode = Duration::from_secs(1);
         attempt(&mut refresh, &calls, &[1], spf);
         assert_eq!(calls.get(), limit + 1);
+    }
+
+    #[test]
+    fn an_idle_request_reopens_the_output_budget() {
+        let sp = GenericService::new("static-refresh-test".to_owned(), false);
+        let recorder = Arc::new(Mutex::new(None));
+        let mut refresh = new_refresh(
+            VideoSource::Monitor,
+            CodecFormat::H264,
+            &sp,
+            &recorder,
+            0,
+            1,
+            1,
+        );
+        let calls = Rc::new(Cell::new(0));
+        refresh.on_frame(&EncodeInput::YUV(&[1]));
+        refresh.on_encoded(true);
+        let limit = max_repeat_frames(CodecFormat::H264, BR_BALANCED, HardwareBackend::Other);
+        for _ in 0..limit {
+            refresh.elapsed_since_encode = Duration::from_secs(1);
+            attempt(&mut refresh, &calls, &[1], Duration::from_millis(16));
+        }
+        assert_eq!(calls.get(), limit);
+
+        refresh.request_sharp_frame();
+        refresh.elapsed_since_encode = Duration::from_millis(100);
+        attempt(&mut refresh, &calls, &[1], Duration::from_millis(16));
+        assert_eq!(calls.get(), limit + 1, "one more refinement frame");
+    }
+
+    #[test]
+    fn an_idle_request_is_inert_before_the_first_encoded_frame() {
+        let sp = GenericService::new("static-refresh-test".to_owned(), false);
+        let recorder = Arc::new(Mutex::new(None));
+        let mut refresh = new_refresh(
+            VideoSource::Monitor,
+            CodecFormat::H264,
+            &sp,
+            &recorder,
+            0,
+            1,
+            1,
+        );
+        let calls = Rc::new(Cell::new(0));
+        refresh.request_sharp_frame();
+        refresh.elapsed_since_encode = Duration::from_secs(1);
+        attempt(&mut refresh, &calls, &[1], Duration::from_millis(16));
+        assert_eq!(calls.get(), 0);
     }
 
     #[test]

@@ -1,0 +1,176 @@
+/* ============================================================
+   CHOSHIDESK — Design Tokens
+   One geometry shared by the site and the client: the same radius,
+   spacing and type scale the Windows app uses. Nothing here is theme
+   data; theme values live in themes.css.
+   ============================================================ */
+
+/* Chiru carries Latin, kana and kanji in one hand-drawn family, but its
+   file ships empty placeholder glyphs for a handful of marks — · – — − ◐ ✓
+   — at a full 1em advance. Splitting the face on unicode-range keeps Chiru
+   for everything else and lets the next family in the stack draw those
+   marks, instead of leaving an em-sized hole in the middle of a sentence. */
+@font-face {
+  font-family: "Chiru";
+  src: url("../fonts/chirufont.ttf") format("truetype");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00B6, U+00B8-2012, U+2015-2211, U+2213-10FFFF;
+}
+
+@font-face {
+  font-family: "Chiru";
+  src: local("Segoe UI"), local("SF Pro Text"), local("Helvetica Neue"),
+    local("Arial"), local("DejaVu Sans");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+00B7, U+2013-2014, U+2212, U+25D0, U+2713;
+}
+
+:root {
+  /* Dark until theme.js says otherwise — native widgets (scrollbars,
+     form controls, dialog backdrops) match the default dark world. */
+  color-scheme: dark;
+
+  /* --- Corner radius (Dimens.kt) --- */
+  --radius-xs: 3px;      /* checkboxes, small indicators        */
+  --radius-sm: 10px;     /* buttons, inputs, small cards        */
+  --radius-md: 12px;     /* standard cards, list items          */
+  --radius-lg: 16px;     /* large cards, modals, context panels */
+  --radius-xl: 16px;     /* sidebar panel, main content panel   */
+  --radius-2xl: 20px;    /* large containers, dialogs           */
+  /* True pill: 999px rounds any aspect ratio evenly (50% turned every
+     non-square pill into an oval — the "squashed" look). */
+  --radius-full: 999px;
+
+  /* --- Spacing scale (Dimens.kt) --- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-14: 56px;
+  --space-16: 64px;
+  --space-20: 80px;
+
+  /* --- Panel sizing (DESIGN_SYSTEM.md) --- */
+  --sidebar-width: 260px;
+  --sidebar-compact-width: 72px;
+  --content-padding: 24px;
+  --panel-gap: 24px;
+  --card-min-width: 240px;
+  --card-max-width: 400px;
+  --topbar-height: 64px;
+  /* Horizontal nav height (top/bottom nav positions) — layout.css reads this. */
+  --nav-bar-height: 64px;
+  /* Immersive (slide) shell: height of the floating site bar. */
+  --floatnav-height: 64px;
+
+  /* --- Typography ---
+     Chiru is the suite's identity face: a warm, hand-drawn Japanese font
+     that covers Latin + kana + kanji in one family. It ships with the site
+     (assets/fonts/chirufont.ttf) so the page renders identically offline
+     and in CI previews — no third-party font CDN. */
+  --font-sans: "Chiru", "Yu Gothic", "Hiragino Sans", "Meiryo", system-ui, sans-serif;
+  --font-jp: "Chiru", "Yu Gothic", "Hiragino Sans", "Meiryo", sans-serif;
+  /* Display glyphs keep a brush serif for the large kanji watermarks. */
+  --font-mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+
+  /* Type scale — global +21% over the original scale (two readability
+     passes: Chiru runs thin, and the site asked for one more bump so
+     every default reads effortlessly). */
+  --text-xs: 17.5px;
+  --text-sm: 20.5px;
+  --text-base: 23px;
+  --text-lg: 26px;
+  --text-xl: 29.5px;
+  --text-2xl: 36px;
+  --text-3xl: 46px;
+  --text-4xl: 55px;
+  --text-hero: clamp(56px, 8.6vw, 82px);
+
+  --line-height-body: 1.7;
+  --line-height-heading: 1.25;
+  --line-height-jp: 1.75;
+  --tracking-heading: 0.01em;
+  --tracking-label: 0.08em;
+  --tracking-jp: 0.02em;
+  --max-line-length: 70ch;
+
+  /* --- Motion (DESIGN_SYSTEM.md §13) --- */
+  --duration-fast: 150ms;
+  --duration-base: 200ms;
+  --duration-medium: 250ms;
+  --duration-slow: 300ms;
+  --duration-slower: 400ms;
+  --duration-progress: 600ms;
+
+  --ease-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.6, 1);
+  --ease-spring: cubic-bezier(0.34, 1.3, 0.64, 1);
+
+  /* --- Elevation (DESIGN_SYSTEM.md §7/§8) --- */
+  --shadow-panel: 0 4px 24px rgba(0, 0, 0, 0.3);
+  --shadow-card: 0 4px 24px rgba(0, 0, 0, 0.2);
+  --shadow-card-hover: 0 8px 32px rgba(0, 0, 0, 0.3);
+  --shadow-dialog: 0 16px 48px rgba(0, 0, 0, 0.5);
+  --shadow-float: 0 12px 40px rgba(0, 0, 0, 0.4);
+
+  /* --- Overlays & scrollbars --- */
+  --overlay: rgba(0, 0, 0, 0.6);
+  --scrollbar-size: 6px;
+
+  /* --- Focus (DESIGN_SYSTEM.md appendix) --- */
+  --focus-ring: 2px solid var(--accent);
+  --focus-ring-offset: 2px;
+
+  /* --- Liquid frosted glass, same material, depth per surface ---
+     Identical percentages do NOT look identical: the pill floats over
+     dark negative space while menus hang over bright headlines — and
+     where backdrop-filter doesn't composite, only opacity protects
+     text. So: chrome (pill) stays deep; content surfaces (menu, search,
+     dialogs) carry enough body to read over sharp white type with zero
+     blur. Same sheen, same blur, same rim, same halo system. */
+  --glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.15), transparent 32%);
+  /* Chrome (topbar pill): airy — translucent enough that content glows
+     through, deep enough to keep text contrast. */
+  --glass-chrome-body: color-mix(in srgb, var(--surface) 24%, transparent);
+  /* Content glass (More menu, search, appearance): EXACTLY the same
+     material and amount as the pill — one glass system, no thinner
+     siblings. Sheen + rim + saturate(2) blur carry the frost. */
+  --glass-panel-body: color-mix(in srgb, var(--surface) 76%, transparent);
+  --glass-menu-body: color-mix(in srgb, var(--surface) 76%, transparent);
+  /* Content glass: 84% body — the same visual weight as the floating
+     topbar pill, just a step lighter so stacked surfaces (menu over
+     dialog over page) still read as separate glass layers. The sheen,
+     rim, shadow and saturate(2) blur carry the frosted-liquid feel;
+     text sits on a plate that never lets sharp headlines bleed through. */
+  --glass-panel-body: color-mix(in srgb, var(--surface) 84%, transparent);
+  /* Menus hang directly under the pill over bright headlines, so they
+     need one step MORE body than dialogs to read as the same frosted
+     plate — this is the fix for "the More menu is too transparent". */
+  --glass-menu-body: color-mix(in srgb, var(--surface) 97%, transparent);
+  /* GPU budget: blur(28px)+saturate(2) is the single worst compositor
+     cost on the site and reads as lag on integrated GPUs. 14px reads
+     near-identically under the sheen gradient and costs ~half. */
+  --glass-blur: blur(14px) saturate(1.4);
+  --glass-rim:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.04);
+  /* Halo behind text that sits directly on glass — a soft smear of the
+     page background that guarantees contrast on any backdrop without
+     changing text colors. */
+  --glass-text-halo:
+    0 1px 10px color-mix(in srgb, var(--bg) 88%, transparent),
+    0 0 3px color-mix(in srgb, var(--bg) 72%, transparent);
+}
+
+/* Light/sepia worlds flip the UA chrome (scrollbars, widgets, backdrops)
+   to match — theme.js also keeps the inline style in sync. */
+[data-base-mode="light"], [data-base-mode="sepia"] { color-scheme: light; }

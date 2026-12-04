@@ -1,14 +1,14 @@
 [Desktop Entry]
-Name=RustDesk
-GenericName=Remote Desktop
-Comment=Remote Desktop
+Name=ChoshiDesk
+GenericName=Second Screen
+Comment=Wired pen-accurate second screen and remote desktop
 Exec=rustdesk %u
 Icon=rustdesk
 Terminal=false
 Type=Application
 StartupNotify=true
 Categories=Network;RemoteAccess;GTK;
-Keywords=internet;linux;dart;rust;remote-control;p2p;teamviewer;rust-lang;rdp;remote-desktop;vnc;
+Keywords=second-screen;tablet;stylus;usb;remote-desktop;rust;flutter;
 Actions=new-window;
 StartupWMClass=rustdesk
 

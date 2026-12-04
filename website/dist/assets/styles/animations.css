@@ -1,0 +1,683 @@
+/* ============================================================
+   CHOSHIDESK — Motion System
+   Professional, calm, spring-physics motion.
+   Layers:
+     1. Page transitions (overlay wipe + content choreography)
+     2. Scroll reveals (variants + stagger)
+     3. Micro-interactions (buttons, cards, nav, magnetic)
+     4. Ambient (hero float, marquee, shimmer, gradient drift)
+     5. Utilities (counters, parallax, tilt)
+   Honors prefers-reduced-motion globally.
+   ============================================================ */
+
+/* ---------- Motion tokens (extends tokens.css) ---------- */
+:root {
+  --motion-page: 520ms;
+  --motion-reveal: 700ms;
+  --motion-micro: 180ms;
+  --ease-luxe: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-snap: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --ease-wipe: cubic-bezier(0.76, 0, 0.24, 1);
+}
+
+/* ============================================================
+   1. PAGE TRANSITIONS
+   Cross-document View Transitions: the browser snapshots the old page,
+   navigates instantly, and animates into the new one. Same signature ink
+   language everywhere, zero artificial delay.
+   animations.css enables it; transitions.js plays the fast fallback dip for
+   browsers without support and the .page-enter stagger on arrival.
+   ============================================================ */
+
+@view-transition {
+  navigation: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @view-transition {
+    navigation: none;
+  }
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 360ms;
+  animation-timing-function: var(--ease-luxe);
+  animation-fill-mode: both;
+}
+
+/* Old page: a quiet ink-dip — dips down and fades under the new one. */
+::view-transition-old(root) {
+  animation-name: vt-exit-ink;
+}
+
+/* New page: rises in with a soft de-blur. */
+::view-transition-new(root) {
+  animation-name: vt-enter-ink;
+}
+
+@keyframes vt-exit-ink {
+  to {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.995);
+    filter: blur(6px);
+  }
+}
+
+@keyframes vt-enter-ink {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.995);
+    filter: blur(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: blur(0);
+  }
+}
+
+/* Full-screen wipe overlay */
+.page-wipe {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface, #0a0a0b);
+  transform: translateY(101%);
+  transition: transform var(--motion-page) var(--ease-wipe);
+}
+
+.page-wipe::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(60% 50% at 50% 42%, var(--accent-glow, rgba(255,255,255,0.08)), transparent 70%);
+}
+
+.page-wipe-mark {
+  font-family: var(--font-jp);
+  font-size: clamp(56px, 8vw, 96px);
+  color: var(--text-primary, #f4f1ea);
+  opacity: 0;
+  transform: scale(0.92) translateY(10px);
+  transition: opacity 300ms var(--ease-luxe), transform 480ms var(--ease-luxe);
+}
+
+html[data-transition="leaving"] .page-wipe {
+  transform: translateY(0);
+  pointer-events: all;
+}
+
+html[data-transition="leaving"] .page-wipe-mark {
+  opacity: 1;
+  transform: scale(1) translateY(0);
+}
+
+html[data-transition="entering"] .page-wipe {
+  transform: translateY(-101%);
+}
+
+/* Content exit choreography */
+html[data-transition="leaving"] .content-main {
+  animation: page-exit 320ms var(--ease-luxe) both;
+}
+
+@keyframes page-exit {
+  from { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+  to { opacity: 0; transform: translateY(18px) scale(0.985); filter: blur(6px); }
+}
+
+/* Content entrance choreography.
+   The container itself does NOT animate (that's what caused the visible
+   jump: two transforms fighting while the browser restored scroll).
+   Only the children rise, with a tight stagger. */
+main.page-enter { animation: none; }
+
+main.page-enter > *:nth-child(1) { animation: rise-in 480ms var(--ease-luxe) both; }
+main.page-enter > *:nth-child(2) { animation: rise-in 480ms var(--ease-luxe) 50ms both; }
+main.page-enter > *:nth-child(3) { animation: rise-in 480ms var(--ease-luxe) 100ms both; }
+main.page-enter > *:nth-child(4) { animation: rise-in 480ms var(--ease-luxe) 150ms both; }
+main.page-enter > *:nth-child(5) { animation: rise-in 480ms var(--ease-luxe) 200ms both; }
+
+@keyframes page-enter-kicker {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Top progress hairline during transition */
+.page-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 2001;
+  height: 2px;
+  width: 0;
+  background: linear-gradient(90deg, var(--accent, #fff), var(--accent-strong, #fff));
+  box-shadow: 0 0 12px var(--accent-glow-strong, rgba(255,255,255,0.4));
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+
+html[data-transition="leaving"] .page-progress {
+  opacity: 1;
+  animation: progress-sweep 480ms var(--ease-luxe) forwards;
+}
+
+@keyframes progress-sweep {
+  from { width: 0; }
+  to { width: 100%; }
+}
+
+/* ============================================================
+   2. SCROLL REVEALS — variants + stagger
+   Usage: class="reveal" data-reveal="up|left|right|scale|blur"
+          data-delay="1..7"  data-stagger-group (children stagger)
+   ============================================================ */
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(22px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes slide-left-in {
+  from { opacity: 0; transform: translateX(28px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes slide-right-in {
+  from { opacity: 0; transform: translateX(-28px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes scale-in {
+  from { opacity: 0; transform: scale(0.94) translateY(10px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes blur-in {
+  from { opacity: 0; transform: translateY(14px); filter: blur(10px); }
+  to { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+
+@keyframes dialog-in {
+  from { opacity: 0; transform: scale(0.95) translateY(8px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes nav-indicator {
+  from { opacity: 0; transform: scaleY(0); }
+  to { opacity: 1; transform: scaleY(1); }
+}
+
+.reveal {
+  opacity: 0;
+  transform: translateY(20px);
+  transition:
+    opacity var(--motion-reveal) var(--ease-luxe),
+    transform var(--motion-reveal) var(--ease-luxe),
+    filter var(--motion-reveal) var(--ease-luxe);
+}
+
+.reveal[data-reveal="left"] { transform: translateX(32px); }
+.reveal[data-reveal="right"] { transform: translateX(-32px); }
+.reveal[data-reveal="scale"] { transform: scale(0.94) translateY(12px); }
+.reveal[data-reveal="blur"] { transform: translateY(14px); filter: blur(12px); }
+.reveal[data-reveal="none"] { transform: none; }
+
+.reveal.is-visible {
+  opacity: 1;
+  transform: none;
+  filter: blur(0);
+}
+
+/* Stagger delays */
+.reveal[data-delay="1"], .animate-in[data-delay="1"] { transition-delay: 70ms; animation-delay: 70ms; }
+.reveal[data-delay="2"], .animate-in[data-delay="2"] { transition-delay: 140ms; animation-delay: 140ms; }
+.reveal[data-delay="3"], .animate-in[data-delay="3"] { transition-delay: 210ms; animation-delay: 210ms; }
+.reveal[data-delay="4"], .animate-in[data-delay="4"] { transition-delay: 280ms; animation-delay: 280ms; }
+.reveal[data-delay="5"], .animate-in[data-delay="5"] { transition-delay: 350ms; animation-delay: 350ms; }
+.reveal[data-delay="6"], .animate-in[data-delay="6"] { transition-delay: 420ms; animation-delay: 420ms; }
+.reveal[data-delay="7"], .animate-in[data-delay="7"] { transition-delay: 500ms; animation-delay: 500ms; }
+
+.animate-in {
+  animation: rise-in 640ms var(--ease-luxe) both;
+}
+
+/* Stagger-group: children reveal one after another automatically */
+[data-stagger-group].is-visible > *,
+[data-stagger-group].is-visible > * > * {
+  transition-delay: 0ms;
+}
+[data-stagger-group].is-visible > *:nth-child(1) { transition-delay: 0ms; }
+[data-stagger-group].is-visible > *:nth-child(2) { transition-delay: 80ms; }
+[data-stagger-group].is-visible > *:nth-child(3) { transition-delay: 160ms; }
+[data-stagger-group].is-visible > *:nth-child(4) { transition-delay: 240ms; }
+[data-stagger-group].is-visible > *:nth-child(5) { transition-delay: 320ms; }
+[data-stagger-group].is-visible > *:nth-child(6) { transition-delay: 400ms; }
+[data-stagger-group].is-visible > *:nth-child(n+7) { transition-delay: 480ms; }
+
+/* ============================================================
+   3. MICRO-INTERACTIONS
+   ============================================================ */
+
+/* Card lift + glow */
+.card-hover, .feature-card, .platform-card, .link-card {
+  transition:
+    transform var(--motion-micro) var(--ease-luxe),
+    box-shadow var(--motion-micro) var(--ease-luxe),
+    border-color var(--motion-micro) var(--ease-luxe),
+    background-color var(--motion-micro) var(--ease-luxe);
+}
+
+.card-hover:hover, .feature-card:hover, .platform-card:hover, .link-card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-card-hover, 0 12px 36px rgba(0,0,0,0.35));
+}
+
+/* Spotlight edges stay soft: a light blur melts the glow's falloff so
+   no boundary ever reads as a shape. */
+[data-spotlight]::before,
+.has-spotlight::before {
+  filter: blur(6px);
+}
+
+/* Text-only feature blocks cast no shadow on hover anywhere — a shadow
+   is what draws the invisible box. Lift + spotlight remain; structured
+   cards (.platform-card, .link-card, tiles) keep theirs. */
+.feature-card:hover {
+  box-shadow: none;
+}
+
+/* Button shine sweep */
+.btn-primary, .btn-ghost, .btn-secondary {
+  position: relative;
+  overflow: hidden;
+}
+
+/* The sheen sweep is retired: .btn::after in components.css is now the
+   cursor-following premium ring — two ::after layers would fight. */
+
+/* Magnetic drift removed by design: buttons stay put — the cursor
+   spotlight carries the interactivity. No translate, ever. */
+[data-magnetic] { transform: none; }
+
+/* Nav link underline sweep */
+.floatnav-link {
+  position: relative;
+}
+
+.floatnav-link::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 4px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: 0;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 260ms var(--ease-luxe), opacity 260ms ease;
+}
+
+.floatnav-link:hover::after,
+.floatnav-link.is-active::after {
+  opacity: 1;
+  transform: scaleX(1);
+}
+
+.floatnav-link.is-active { animation: nav-indicator 300ms var(--ease-luxe); }
+
+/* Icon nudge on hover */
+.btn:hover .icon, .floatnav-menu-item:hover .icon, .pagination-link:hover .icon {
+  animation: icon-nudge 320ms var(--ease-luxe);
+}
+
+@keyframes icon-nudge {
+  0% { transform: translateX(0); }
+  40% { transform: translateX(3px); }
+  100% { transform: translateX(0); }
+}
+
+/* Copy button feedback pop */
+.copy-button.is-copied {
+  animation: pop 320ms var(--ease-snap);
+}
+
+@keyframes pop {
+  0% { transform: scale(0.92); }
+  60% { transform: scale(1.05); }
+  100% { transform: scale(1); }
+}
+
+/* ============================================================
+   4. AMBIENT — hero float, gradient drift, marquee, shimmer
+   ============================================================ */
+
+@keyframes float-soft {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+
+@keyframes drift {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  33% { transform: translate(24px, -18px) scale(1.06); }
+  66% { transform: translate(-18px, 14px) scale(0.97); }
+}
+
+@keyframes glow-pulse {
+  0% { box-shadow: 0 0 0 0 var(--accent-glow, rgba(255,255,255,0.12)); }
+  50% { box-shadow: 0 0 22px var(--accent-glow-strong, rgba(255,255,255,0.25)); }
+  100% { box-shadow: 0 0 0 0 var(--accent-glow, rgba(255,255,255,0.12)); }
+}
+
+@keyframes scroll-down-hint {
+  0%, 100% { transform: translateY(0); opacity: 0.55; }
+  50% { transform: translateY(7px); opacity: 1; }
+}
+
+@keyframes stroke-draw {
+  from { stroke-dashoffset: var(--draw-length); }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes shimmer {
+  from { background-position: -200% 0; }
+  to { background-position: 200% 0; }
+}
+
+@keyframes marquee-x {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+.hero-mark {
+  animation: float-soft 7s ease-in-out infinite;
+  display: inline-block;
+}
+
+.shimmer-text {
+  background: linear-gradient(100deg, currentColor 30%, rgba(255,255,255,0.85) 50%, currentColor 70%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: shimmer 5s linear infinite;
+}
+
+.marquee {
+  position: relative;
+  /* No overflow or mask here: the description popup above the strip
+     must never be clipped — only the inner viewport clips. */
+  user-select: none;
+  pointer-events: auto;
+  cursor: default;
+}
+
+/* The clipping viewport: horizontal mask + clip live HERE, so the strip
+   fades at its ends while the popup stays untouched above it. */
+.marquee-viewport {
+  overflow-x: clip;
+  overflow-y: visible;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+}
+
+.marquee-item { cursor: default; }
+
+
+/* The strip itself clips while scrolling; the popup lives outside it. */
+.marquee-track {
+  display: flex;
+  gap: var(--space-6);
+  width: max-content;
+  animation: marquee-x 32s linear infinite;
+}
+
+.marquee:hover .marquee-track { animation-play-state: paused; }
+
+.marquee-item {
+  cursor: default;
+  pointer-events: auto;
+  transition: transform 420ms var(--ease-luxe),
+    color var(--duration-base) var(--ease-out),
+    border-color var(--duration-base) var(--ease-out),
+    background-color var(--duration-base) var(--ease-out),
+    box-shadow 420ms var(--ease-luxe);
+}
+
+/* Elegant hover: the chip rises softly, fills with a whisper of accent,
+   and a small glow blooms beneath — no jump, no aggressive motion. */
+.marquee-item:hover {
+  transform: translateY(-4px) scale(1.04);
+  color: var(--text-primary);
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  background: var(--accent-soft);
+  box-shadow: 0 10px 26px color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+/* Hover description popup — one shared element, positioned by JS. */
+.marquee-pop {
+  position: absolute;
+  bottom: calc(100% + 14px);
+  left: 50%;
+  transform: translateX(-50%) translateY(4px);
+  z-index: 40;
+  max-width: 320px;
+  /* The hero art runs under the strip — keep the pop's own plate opaque
+     so the castle ink never ghosts through the description text. */
+  background: color-mix(in srgb, var(--surface-elevated) 92%, var(--bg));
+  width: max-content;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-elevated);
+  box-shadow: var(--shadow-card);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  color: var(--text-secondary);
+  pointer-events: none;
+  opacity: 0;
+  animation: marquee-pop-in var(--duration-base) var(--ease-luxe) forwards;
+}
+
+@keyframes marquee-pop-in {
+  from { opacity: 0; transform: translateX(-50%) translateY(4px) scale(0.96); }
+  to   { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+}
+
+/* ============================================================
+   SPOTLIGHT HOVER — a mouse-tracked gradient ball sweeps across cards,
+   buttons and tiles: the surface lights up where the cursor is.
+   JS (components.js) sets --spot-x/--spot-y per element.
+   ============================================================ */
+
+[data-spotlight],
+.has-spotlight {
+  position: relative;
+  /* No overflow:hidden here — it would clip the below-trigger tooltips.
+     The spotlight layer is inset:0 with inherited radius, so it can't
+     overflow; .btn keeps its own overflow for the shine sweep. */
+}
+
+[data-spotlight]::before,
+.has-spotlight::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    220px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+    color-mix(in srgb, var(--accent) 14%, transparent),
+    transparent 65%
+  );
+  opacity: 0;
+  transition: opacity var(--duration-base) var(--ease-out);
+  pointer-events: none;
+  z-index: 0;
+}
+
+[data-spotlight]:hover::before,
+.has-spotlight:hover::before { opacity: 1; }
+
+/* Keep real content above the spotlight layer. */
+[data-spotlight] > *,
+.has-spotlight > * { position: relative; z-index: 1; }
+
+/* Premium buttons: the sweep follows the cursor. Ghost buttons take a
+   bright sweep; solid primary takes a dark sweep in dark themes (bright
+   in pale ones) so it reads on any fill — plus an edge glow + lift. */
+.btn.has-spotlight::before {
+  background: radial-gradient(
+    200px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+    rgba(255, 255, 255, 0.26),
+    transparent 65%
+  );
+}
+.btn-primary.has-spotlight::before {
+  background: radial-gradient(
+    200px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+    rgba(0, 0, 0, 0.18),
+    transparent 65%
+  );
+}
+[data-base-mode="light"] .btn-primary.has-spotlight::before,
+[data-base-mode="sepia"] .btn-primary.has-spotlight::before {
+  background: radial-gradient(
+    200px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+    rgba(255, 255, 255, 0.35),
+    transparent 65%
+  );
+}
+/* Hover lift/glow/press stay owned by the button system in
+   components.css (its specificity loses here, so this rule must NOT
+   touch transform, border or shadow) — spotlight contributes only the
+   cursor-tracked sweep above. */
+
+/* Pulsing status dot */
+.pulse-dot {
+  position: relative;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #4ade80;
+  flex: none;
+}
+
+.pulse-dot::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 2px solid #4ade80;
+  opacity: 0.7;
+  animation: ping 1.8s var(--ease-luxe) infinite;
+}
+
+@keyframes ping {
+  0% { transform: scale(0.5); opacity: 0.8; }
+  80%, 100% { transform: scale(1.4); opacity: 0; }
+}
+
+/* Live stroke drawing (hero mark) */
+.draw-stroke {
+  stroke-dasharray: var(--draw-length);
+  animation: stroke-draw 1.4s var(--ease-in-out, ease-in-out) both;
+}
+
+/* ============================================================
+   5. SCROLL-DRIVEN EXTRAS — parallax + tilt + counters
+   ============================================================ */
+
+[data-parallax] {
+  transition: transform 120ms linear;
+}
+
+[data-tilt] {
+  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: transform 240ms var(--ease-luxe), box-shadow var(--motion-micro) var(--ease-luxe);
+  transform-style: preserve-3d;
+}
+
+[data-tilt]:hover {
+  box-shadow: var(--shadow-float, 0 16px 48px rgba(0,0,0,0.45));
+}
+
+[data-count] {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Theme switch soft fade */
+body.theme-switching .app-window {
+  animation: fade-in 220ms ease-out;
+}
+
+/* Slide cue bounce */
+.slide-cue .icon {
+  animation: scroll-down-hint 2.2s ease-in-out infinite;
+}
+
+/* Roadmap timeline draw */
+.timeline-line-fill {
+  transform-origin: top;
+  transition: transform 200ms linear;
+}
+
+/* Roadmap card entrance */
+.roadmap-card {
+  transition:
+    transform var(--motion-micro) var(--ease-luxe),
+    box-shadow var(--motion-micro) var(--ease-luxe),
+    border-color var(--motion-micro) var(--ease-luxe);
+}
+
+.roadmap-card:hover {
+  transform: translateY(-3px) translateX(2px);
+}
+
+/* ============================================================
+   6. REDUCED MOTION — honor user preference globally
+   ============================================================ */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .page-wipe, .page-progress { display: none !important; }
+  .marquee-track { animation: none; }
+  .hero-mark { animation: none; }
+}
+
+body.reduce-motion .page-wipe,
+body.reduce-motion .page-progress {
+  display: none !important;
+}
+
+/* The reduce-motion toggle must also silence cross-document View
+   Transitions (the @media query can't see the class). */
+body.reduce-motion ::view-transition-old(root),
+body.reduce-motion ::view-transition-new(root) {
+  animation: none !important;
+}
+
+body.reduce-motion *,
+body.reduce-motion *::before,
+body.reduce-motion *::after {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+}

@@ -9,6 +9,7 @@ import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/models/model.dart';
+import 'package:flutter_hbb/models/choshi_express_input.dart';
 import 'package:flutter_hbb/models/input_model.dart';
 
 import './gestures.dart';
@@ -531,6 +532,11 @@ class _RawTouchGestureDetectorRegionState
         };
 
   makeGestures(BuildContext context) {
+    // The express lane injects real touch/pen contacts, so the synthesized
+    // mouse gestures would arrive as a second, conflicting input stream.
+    if (ChoshiExpressInput.active) {
+      return <Type, GestureRecognizerFactory>{};
+    }
     return <Type, GestureRecognizerFactory>{
       // Official
       TapGestureRecognizer:
@@ -623,6 +629,7 @@ class RawPointerMouseRegion extends StatelessWidget {
         inputModel.onPointUpImage(evt);
       },
       onPointerMove: inputModel.onPointMoveImage,
+      onPointerCancel: inputModel.onPointCancelImage,
       onPointerSignal: inputModel.onPointerSignalImage,
       onPointerPanZoomStart: inputModel.onPointerPanZoomStart,
       onPointerPanZoomUpdate: inputModel.onPointerPanZoomUpdate,

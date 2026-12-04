@@ -1,0 +1,83 @@
+{# Floating site bar — the "always hovering" chrome for all pages.
+   Primary destinations are inline; the rest lives in the More menu,
+   generated from config/navigation.json with a tree-style hover-expand
+   subcategory system. #}
+
+{% set primary = [
+  {"title": "Documents", "url": "/docs/"},
+  {"title": "Download", "url": "/download/"},
+  {"title": "Roadmap", "url": "/roadmap/"},
+  {"title": "About", "url": "/about/"}
+] %}
+
+<header class="floatnav" data-floatnav>
+  <div class="floatnav-inner">
+    <a class="floatnav-brand" href="{{ basePath }}" aria-label="{{ site.name }} home">
+      <span class="floatnav-logo floatnav-logo-smart" aria-hidden="true">
+        <span class="brand-ink"></span>
+      </span>
+      <span class="floatnav-brand-text">
+        <span class="floatnav-name">CHOSHIDESK</span>
+        <span class="floatnav-tagline lang-ja">{{ site.japaneseName }}</span>
+      </span>
+    </a>
+
+    <nav class="floatnav-links" aria-label="Primary navigation">
+      {% for item in primary %}
+      <a class="floatnav-link" href="{{ basePath }}{{ item.url.lstrip('/') }}" data-nav-preview="{{ item.url.strip('/') }}">{{ item.title }}</a>
+      {% endfor %}
+
+      <div class="floatnav-more">
+        <button class="floatnav-link floatnav-more-toggle" type="button"
+                aria-expanded="false" aria-controls="floatnavMenu" data-floatnav-more>
+          More
+          <svg class="icon" aria-hidden="true"><use href="#icon-chevron-down"/></svg>
+        </button>
+        <div class="floatnav-menu" id="floatnavMenu" role="group" aria-label="More destinations">
+          {% for group in navigation.groups %}
+          <div class="floatnav-menu-group">
+            <div class="floatnav-menu-title">
+              <svg class="icon" aria-hidden="true"><use href="#icon-{{ group.icon or 'folder' }}"/></svg>
+              {{ group.title }}
+              <svg class="icon floatnav-menu-chevron" aria-hidden="true"><use href="#icon-chevron-right"/></svg>
+            </div>
+            <div class="floatnav-menu-tree">
+              <div class="floatnav-menu-tree-inner">
+                {% for item in group['items'] %}
+                {% if item.url not in ['/','/docs/', '/download/', '/roadmap/', '/about/'] %}
+                <a class="floatnav-menu-item" href="{{ basePath }}{{ item.url.lstrip('/') }}">
+                  <svg class="icon" aria-hidden="true"><use href="#icon-{{ item.icon }}"/></svg>
+                  <span>{{ item.title }}</span>
+                  {% if item.badge %}<span class="floatnav-menu-badge">{{ item.badge }}</span>{% endif %}
+                </a>
+                {% endif %}
+                {% endfor %}
+              </div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </nav>
+
+    <div class="floatnav-actions">
+      <button class="btn-icon" type="button" data-open-search
+              data-tooltip="Search" aria-label="Open search">
+        <svg class="icon" aria-hidden="true"><use href="#icon-search"/></svg>
+      </button>
+      <button class="btn-icon" type="button" data-open-theme
+              data-tooltip="Appearance" aria-label="Open appearance settings">
+        <svg class="icon" aria-hidden="true"><use href="#icon-palette"/></svg>
+      </button>
+      <a class="btn-icon" href="{{ site.repository }}" target="_blank" rel="noopener"
+         data-tooltip="GitHub" aria-label="ChoshiDesk on GitHub">
+        <svg class="icon icon-solid" aria-hidden="true"><use href="#icon-github"/></svg>
+      </a>
+      <a class="btn btn-primary btn-sm floatnav-cta" href="{{ basePath }}download/">
+        <svg class="icon" aria-hidden="true"><use href="#icon-download"/></svg>
+        <span>Download</span>
+      </a>
+    </div>
+    <div class="floatnav-progress" data-floatnav-progress aria-hidden="true"><span></span></div>
+  </div>
+</header>

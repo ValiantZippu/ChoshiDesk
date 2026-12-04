@@ -6,7 +6,9 @@ import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hbb/common.dart';
-import 'package:flutter_hbb/common/widgets/animated_rotation_widget.dart';
+import 'package:flutter_hbb/common/choshi_links.dart';
+import 'package:flutter_hbb/common/choshi_theme.dart';
+import 'package:flutter_hbb/common/widgets/choshi_suite.dart';
 import 'package:flutter_hbb/common/widgets/custom_password.dart';
 import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/desktop/pages/connection_page.dart';
@@ -23,7 +25,6 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:window_size/window_size.dart' as window_size;
-import '../widgets/button.dart';
 
 class DesktopHomePage extends StatefulWidget {
   const DesktopHomePage({Key? key}) : super(key: key);
@@ -31,8 +32,6 @@ class DesktopHomePage extends StatefulWidget {
   @override
   State<DesktopHomePage> createState() => _DesktopHomePageState();
 }
-
-const borderColor = Color(0xFF2F65BA);
 
 class _DesktopHomePageState extends State<DesktopHomePage>
     with AutomaticKeepAliveClientMixin, WidgetsBindingObserver {
@@ -50,7 +49,20 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   Timer? _updateTimer;
   bool isCardClosed = false;
 
-  final RxBool _editHover = false.obs;
+  bool _choshiSidebarCollapsed = false;
+  bool _choshiCommandExpanded = true;
+  bool _choshiWired = true;
+  String _choshiUsbBadge = 'detecting';
+  String _choshiLaneBadge = 'idle';
+  String _choshiNote = '';
+  bool _choshiAdbRunning = false;
+  bool _choshiBusy = false;
+  bool _choshiDisplaySupported = false;
+  int _choshiLaneKbps = 0;
+  int _choshiPollTick = 0;
+  List<Map<String, dynamic>> _choshiPresets = [];
+  Map<String, dynamic>? _choshiTarget;
+
   final RxBool _block = false.obs;
 
   final GlobalKey _childKey = GlobalKey();
@@ -59,20 +71,423 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   Widget build(BuildContext context) {
     super.build(context);
     final isIncomingOnly = bind.isIncomingOnly();
+    if (isIncomingOnly) {
+      return _buildBlock(
+          child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          buildLeftPane(context),
+          const VerticalDivider(width: 1),
+          Expanded(child: buildRightPane(context)),
+        ],
+      ));
+    }
     return _buildBlock(
-        child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        buildLeftPane(context),
-        if (!isIncomingOnly) const VerticalDivider(width: 1),
-        if (!isIncomingOnly) Expanded(child: buildRightPane(context)),
-      ],
-    ));
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          buildChoshiRail(context),
+          if (!_choshiSidebarCollapsed) buildChoshiSidebar(context),
+          const VerticalDivider(width: 1),
+          Expanded(child: buildChoshiWorkspace(context)),
+        ],
+      ),
+    );
   }
 
   Widget _buildBlock({required Widget child}) {
     return buildRemoteBlock(
         block: _block, mask: true, use: canBeBlocked, child: child);
+  }
+
+  Widget buildChoshiRail(BuildContext context) {
+    final palette = ChoshiPalette.of(context);
+    return Container(
+      width: 60,
+      color: palette.bg,
+      child: Column(
+        children: [
+          const SizedBox(height: 12),
+          const ChoshiBrandMark(size: 30),
+          const SizedBox(height: 10),
+          const ChoshiHairline(indent: 12),
+          const SizedBox(height: 8),
+          ChoshiRailItem(
+            icon: Icons.link,
+            tooltip: 'LINK',
+            selected: !_choshiSidebarCollapsed,
+            onTap: () => setState(
+                () => _choshiSidebarCollapsed = !_choshiSidebarCollapsed),
+          ),
+          ChoshiRailItem(
+            icon: Icons.refresh,
+            tooltip: 'Rescan link',
+            selected: false,
+            onTap: _choshiRefreshAll,
+          ),
+          const Spacer(),
+          ChoshiRailItem(
+            icon: Icons.contrast,
+            tooltip: 'Theme: ${MyTheme.choshiMode.label}',
+            selected: false,
+            onTap: _choshiCycleTheme,
+          ),
+          ChoshiRailItem(
+            icon: Icons.settings_outlined,
+            tooltip: 'Settings',
+            selected: false,
+            onTap: () => DesktopTabPage.onAddSetting(),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: ChoshiDot(active: _choshiAdbRunning, size: 7),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget buildChoshiSidebar(BuildContext context) {
+    final palette = ChoshiPalette.of(context);
+    final isOutgoingOnly = bind.isOutgoingOnly();
+    final children = <Widget>[
+      if (!isOutgoingOnly) buildPresetPasswordWarning(),
+      buildTip(context),
+      if (!isOutgoingOnly) buildIDBoard(context),
+      if (!isOutgoingOnly) buildPasswordBoard(context),
+      FutureBuilder<Widget>(
+        future: Future.value(
+            Obx(() => buildHelpCards(stateGlobal.updateUrl.value))),
+        builder: (_, data) {
+          if (data.hasData) return data.data!;
+          return const Offstage();
+        },
+      ),
+    ];
+    return Container(
+      width: 286,
+      color: palette.surface,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 6, 10),
+            child: Row(
+              children: [
+                const Expanded(child: ChoshiBrandLockup(compact: true)),
+                ChoshiIconButton(
+                  icon: Icons.chevron_left,
+                  tooltip: 'Collapse sidebar',
+                  onPressed: () =>
+                      setState(() => _choshiSidebarCollapsed = true),
+                ),
+              ],
+            ),
+          ),
+          const ChoshiHairline(),
+          Expanded(
+            child: SingleChildScrollView(
+              controller: _leftPaneScrollController,
+              child: Column(key: _childKey, children: children),
+            ),
+          ),
+          const ChoshiHairline(),
+          Obx(
+            () => Padding(
+              padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+              child: Row(
+                children: [
+                  ChoshiDot(
+                      active: !svcStopped.value,
+                      color: svcStopped.value ? null : palette.textPrimary),
+                  const SizedBox(width: 7),
+                  ChoshiMonoText(
+                    svcStopped.value
+                        ? 'SERVICE STOPPED'
+                        : 'SERVICE ${stateGlobal.svcStatus.value.name.toUpperCase()}',
+                    size: 9,
+                  ),
+                  const Spacer(),
+                  ChoshiIconButton(
+                    icon: Icons.tune,
+                    tooltip: 'Settings',
+                    onPressed: () => DesktopTabPage.onAddSetting(),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget buildChoshiWorkspace(BuildContext context) {
+    return Column(
+      children: [
+        if (isWindows) buildChoshiCommandCard(context),
+        Expanded(child: buildRightPane(context)),
+      ],
+    );
+  }
+
+  Widget buildChoshiCommandCard(BuildContext context) {
+    final palette = ChoshiPalette.of(context);
+    final target = _choshiTarget;
+    final locked = _choshiTargetIsLocked(target);
+    final panelState = !_choshiDisplaySupported
+        ? 'WINDOWS ONLY'
+        : locked
+            ? 'LOCKED'
+            : target != null
+                ? 'FALLBACK'
+                : 'NOT FOUND';
+    return ChoshiCard(
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const SizedBox(
+                width: 92,
+                child: ChoshiSectionLabel('澄視 LINK'),
+              ),
+              const SizedBox(width: 9),
+              ChoshiDot(active: _choshiAdbRunning, size: 6),
+              const SizedBox(width: 6),
+              Expanded(
+                child: ChoshiMonoText(
+                  panelState,
+                  size: 9,
+                  color: locked ? palette.textPrimary : palette.textMuted,
+                ),
+              ),
+              ChoshiSegment(
+                left: 'WIRED',
+                right: 'WI-FI',
+                leftSelected: _choshiWired,
+                leftIcon: Icons.usb,
+                rightIcon: Icons.wifi,
+                onChanged: (wired) => setState(() => _choshiWired = wired),
+              ),
+              const SizedBox(width: 6),
+              ChoshiIconButton(
+                icon: _choshiCommandExpanded
+                    ? Icons.expand_less
+                    : Icons.expand_more,
+                tooltip: 'Link card',
+                onPressed: () => setState(
+                    () => _choshiCommandExpanded = !_choshiCommandExpanded),
+              ),
+            ],
+          ),
+          if (_choshiCommandExpanded) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: _choshiMetric(
+                    context,
+                    'USB LINK',
+                    _choshiUsbBadge,
+                    active: _choshiUsbConnected,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _choshiMetric(
+                    context,
+                    'EXPRESS',
+                    _choshiLaneBadge,
+                    active: _choshiAdbRunning && _choshiLaneKbps > 0,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _choshiMetric(
+                    context,
+                    'PANEL',
+                    panelState,
+                    active: locked,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            if (_choshiWired)
+              _buildChoshiWiredBody(context, palette, target, locked)
+            else
+              _buildChoshiWifiBody(context, palette),
+            if (_choshiNote.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              ChoshiMonoText(_choshiNote, size: 10, maxLines: 3),
+            ],
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _choshiMetric(
+    BuildContext context,
+    String label,
+    String value, {
+    bool active = false,
+  }) {
+    final palette = ChoshiPalette.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        border: Border.all(color: palette.border),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              ChoshiDot(active: active, size: 5),
+              const SizedBox(width: 5),
+              ChoshiMonoText(label, size: 8, letterSpacing: 1.1),
+            ],
+          ),
+          const SizedBox(height: 4),
+          ChoshiMonoText(
+            value,
+            size: 11,
+            color: active ? palette.textPrimary : palette.textSecondary,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildChoshiWiredBody(
+    BuildContext context,
+    ChoshiPalette palette,
+    Map<String, dynamic>? target,
+    bool locked,
+  ) {
+    final targetName = target?['device_string']?.toString() ?? 'no panel';
+    final targetMode = target == null
+        ? ''
+        : '${target['width']}×${target['height']} @${target['refresh_hz']} Hz';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            ChoshiPillButton(
+              label: _choshiAdbRunning ? 'Stop ADB' : 'Start ADB',
+              icon: _choshiAdbRunning ? Icons.stop : Icons.play_arrow,
+              compact: true,
+              enabled: !_choshiBusy,
+              onPressed: _choshiAdbRunning ? _choshiStopAdb : _choshiStartAdb,
+            ),
+            ChoshiPillButton(
+              label: 'Rescan USB',
+              icon: Icons.usb,
+              compact: true,
+              enabled: !_choshiBusy,
+              onPressed: _choshiDetectUsb,
+            ),
+            ChoshiPillButton(
+              label: 'Pen test',
+              icon: Icons.edit,
+              compact: true,
+              enabled: !_choshiBusy,
+              onPressed: _choshiPenTest,
+            ),
+            ChoshiPillButton(
+              label: 'Relock panel',
+              icon: Icons.push_pin_outlined,
+              compact: true,
+              enabled: !_choshiBusy,
+              onPressed: _choshiLockPanel,
+            ),
+          ],
+        ),
+        const SizedBox(height: 9),
+        ChoshiMonoText(
+          locked
+              ? 'CHOSHI_VDD_01 · $targetName · $targetMode'
+              : 'CHOSHI_VDD_01 not enumerated · $targetName',
+          size: 9.5,
+          color: locked ? palette.textPrimary : palette.textMuted,
+          maxLines: 2,
+        ),
+        if (_choshiPresets.isNotEmpty) ...[
+          const SizedBox(height: 7),
+          Wrap(
+            spacing: 5,
+            runSpacing: 5,
+            children: _choshiPresets.map((preset) {
+              final width = (preset['width'] as num?)?.toInt() ?? 0;
+              final height = (preset['height'] as num?)?.toInt() ?? 0;
+              final selected = target != null &&
+                  (target['width'] as num?)?.toInt() == width &&
+                  (target['height'] as num?)?.toInt() == height;
+              return ChoshiPillButton(
+                label: preset['label']?.toString() ?? '$width×$height',
+                compact: true,
+                filled: selected,
+                enabled: !_choshiBusy && target != null,
+                onPressed: () => _choshiApplyPreset(preset),
+              );
+            }).toList(),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildChoshiWifiBody(
+    BuildContext context,
+    ChoshiPalette palette,
+  ) {
+    return Row(
+      children: [
+        Expanded(
+          child: ChoshiMonoText(
+            'Remote desktop over LAN · use this PC ID from another device',
+            size: 10,
+            color: palette.textSecondary,
+            maxLines: 2,
+          ),
+        ),
+        const SizedBox(width: 10),
+        ChoshiPillButton(
+          label: 'Copy ID',
+          icon: Icons.copy,
+          compact: true,
+          onPressed: () {
+            Clipboard.setData(
+                ClipboardData(text: gFFI.serverModel.serverId.text));
+            showToast(translate('Copied'));
+          },
+        ),
+      ],
+    );
+  }
+
+  bool get _choshiUsbConnected =>
+      _choshiUsbBadge != 'detecting' &&
+      _choshiUsbBadge != 'no android device' &&
+      !_choshiUsbBadge.startsWith('no ');
+
+  bool _choshiTargetIsLocked(Map<String, dynamic>? target) {
+    final hardware = target?['hardware_id']?.toString().toLowerCase() ?? '';
+    return hardware.contains('choshi_vdd_01');
+  }
+
+  void _choshiCycleTheme() {
+    final modes = ChoshiThemeMode.values;
+    final next = modes[(MyTheme.choshiMode.index + 1) % modes.length];
+    unawaited(MyTheme.changeChoshiMode(next));
   }
 
   Widget buildLeftPane(BuildContext context) {
@@ -125,7 +540,6 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         ).marginOnly(bottom: 6, right: 6)
       ]);
     }
-    final textColor = Theme.of(context).textTheme.titleLarge?.color;
     return ChangeNotifierProvider.value(
       value: gFFI.serverModel,
       child: Container(
@@ -151,24 +565,16 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                 left: 12,
                 child: Align(
                   alignment: Alignment.centerLeft,
-                  child: InkWell(
-                    child: Obx(
-                      () => Icon(
-                        Icons.settings,
-                        color: _editHover.value
-                            ? textColor
-                            : Colors.grey.withOpacity(0.5),
-                        size: 22,
-                      ),
-                    ),
-                    onTap: () => {
-                      if (DesktopSettingPage.tabKeys.isNotEmpty)
-                        {
-                          DesktopSettingPage.switch2page(
-                              DesktopSettingPage.tabKeys[0])
-                        }
+                  child: ChoshiIconButton(
+                    icon: Icons.settings,
+                    tooltip: translate('Settings'),
+                    size: 17,
+                    onPressed: () {
+                      if (DesktopSettingPage.tabKeys.isNotEmpty) {
+                        DesktopSettingPage.switch2page(
+                            DesktopSettingPage.tabKeys[0]);
+                      }
                     },
-                    onHover: (value) => _editHover.value = value,
                   ),
                 ),
               )
@@ -186,64 +592,49 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   }
 
   buildIDBoard(BuildContext context) {
+    final palette = ChoshiPalette.of(context);
     final model = gFFI.serverModel;
     return Container(
-      margin: const EdgeInsets.only(left: 20, right: 11),
-      height: 57,
+      margin: const EdgeInsets.fromLTRB(16, 8, 8, 0),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.baseline,
-        textBaseline: TextBaseline.alphabetic,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            width: 2,
-            decoration: const BoxDecoration(color: MyTheme.accent),
-          ).marginOnly(top: 5),
+          Container(width: 2, color: palette.textPrimary),
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.only(left: 7),
+              padding: const EdgeInsets.only(left: 10),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    height: 25,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          translate("ID"),
-                          style: TextStyle(
-                              fontSize: 14,
-                              color: Theme.of(context)
-                                  .textTheme
-                                  .titleLarge
-                                  ?.color
-                                  ?.withOpacity(0.5)),
-                        ).marginOnly(top: 5),
-                        buildPopupMenu(context)
-                      ],
-                    ),
+                  Row(
+                    children: [
+                      ChoshiMonoText(translate("ID"),
+                          size: 9, letterSpacing: 1.2),
+                      const Spacer(),
+                      buildPopupMenu(context),
+                    ],
                   ),
-                  Flexible(
-                    child: GestureDetector(
-                      onDoubleTap: () {
-                        Clipboard.setData(
-                            ClipboardData(text: model.serverId.text));
-                        showToast(translate("Copied"));
-                      },
-                      child: TextFormField(
-                        controller: model.serverId,
-                        readOnly: true,
-                        decoration: InputDecoration(
-                          border: InputBorder.none,
-                          contentPadding: EdgeInsets.only(top: 10, bottom: 10),
-                        ),
-                        style: TextStyle(
-                          fontSize: 22,
-                        ),
-                      ).workaroundFreezeLinuxMint(),
-                    ),
-                  )
+                  GestureDetector(
+                    onDoubleTap: () {
+                      Clipboard.setData(
+                          ClipboardData(text: model.serverId.text));
+                      showToast(translate("Copied"));
+                    },
+                    child: TextFormField(
+                      controller: model.serverId,
+                      readOnly: true,
+                      decoration: const InputDecoration(
+                        border: InputBorder.none,
+                        contentPadding: EdgeInsets.only(top: 4, bottom: 8),
+                      ),
+                      style: TextStyle(
+                        fontFamily: 'Consolas',
+                        fontSize: 19,
+                        letterSpacing: 0.8,
+                        color: palette.textPrimary,
+                      ),
+                    ).workaroundFreezeLinuxMint(),
+                  ),
                 ],
               ),
             ),
@@ -254,27 +645,11 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   }
 
   Widget buildPopupMenu(BuildContext context) {
-    final textColor = Theme.of(context).textTheme.titleLarge?.color;
-    RxBool hover = false.obs;
-    return InkWell(
-      onTap: DesktopTabPage.onAddSetting,
-      child: Tooltip(
-        message: translate('Settings'),
-        child: Obx(
-          () => CircleAvatar(
-            radius: 15,
-            backgroundColor: hover.value
-                ? Theme.of(context).scaffoldBackgroundColor
-                : Theme.of(context).colorScheme.background,
-            child: Icon(
-              Icons.more_vert_outlined,
-              size: 20,
-              color: hover.value ? textColor : textColor?.withOpacity(0.5),
-            ),
-          ),
-        ),
-      ),
-      onHover: (value) => hover.value = value,
+    return ChoshiIconButton(
+      icon: Icons.more_vert_outlined,
+      tooltip: translate('Settings'),
+      size: 15,
+      onPressed: DesktopTabPage.onAddSetting,
     );
   }
 
@@ -289,32 +664,24 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   }
 
   buildPasswordBoard2(BuildContext context, ServerModel model) {
-    RxBool refreshHover = false.obs;
-    RxBool editHover = false.obs;
-    final textColor = Theme.of(context).textTheme.titleLarge?.color;
+    final palette = ChoshiPalette.of(context);
     final showOneTime = model.approveMode != 'click' &&
         model.verificationMethod != kUsePermanentPassword;
     return Container(
-      margin: EdgeInsets.only(left: 20.0, right: 16, top: 13, bottom: 13),
+      margin: const EdgeInsets.fromLTRB(16, 8, 8, 8),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.baseline,
-        textBaseline: TextBaseline.alphabetic,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            width: 2,
-            height: 52,
-            decoration: BoxDecoration(color: MyTheme.accent),
-          ),
+          Container(width: 2, color: palette.border),
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.only(left: 7),
+              padding: const EdgeInsets.only(left: 10),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   AutoSizeText(
                     translate("One-time Password"),
-                    style: TextStyle(
-                        fontSize: 14, color: textColor?.withOpacity(0.5)),
+                    style: TextStyle(fontSize: 10, color: palette.textMuted),
                     maxLines: 1,
                   ),
                   Row(
@@ -331,49 +698,34 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                           child: TextFormField(
                             controller: model.serverPasswd,
                             readOnly: true,
-                            decoration: InputDecoration(
+                            decoration: const InputDecoration(
                               border: InputBorder.none,
                               contentPadding:
-                                  EdgeInsets.only(top: 14, bottom: 10),
+                                  EdgeInsets.only(top: 8, bottom: 4),
                             ),
-                            style: TextStyle(fontSize: 15),
+                            style: TextStyle(
+                              fontFamily: 'Consolas',
+                              fontSize: 14,
+                              letterSpacing: 0.6,
+                              color: palette.textPrimary,
+                            ),
                           ).workaroundFreezeLinuxMint(),
                         ),
                       ),
                       if (showOneTime)
-                        AnimatedRotationWidget(
+                        ChoshiIconButton(
+                          icon: Icons.refresh,
+                          tooltip: translate('Refresh Password'),
+                          size: 15,
                           onPressed: () => bind.mainUpdateTemporaryPassword(),
-                          child: Tooltip(
-                            message: translate('Refresh Password'),
-                            child: Obx(() => RotatedBox(
-                                quarterTurns: 2,
-                                child: Icon(
-                                  Icons.refresh,
-                                  color: refreshHover.value
-                                      ? textColor
-                                      : Color(0xFFDDDDDD),
-                                  size: 22,
-                                ))),
-                          ),
-                          onHover: (value) => refreshHover.value = value,
-                        ).marginOnly(right: 8, top: 4),
+                        ),
                       if (!bind.isDisableSettings())
-                        InkWell(
-                          child: Tooltip(
-                            message: translate('Change Password'),
-                            child: Obx(
-                              () => Icon(
-                                Icons.edit,
-                                color: editHover.value
-                                    ? textColor
-                                    : Color(0xFFDDDDDD),
-                                size: 22,
-                              ).marginOnly(right: 8, top: 4),
-                            ),
-                          ),
-                          onTap: () => DesktopSettingPage.switch2page(
+                        ChoshiIconButton(
+                          icon: Icons.edit,
+                          tooltip: translate('Change Password'),
+                          size: 15,
+                          onPressed: () => DesktopSettingPage.switch2page(
                               SettingsTabKey.safety),
-                          onHover: (value) => editHover.value = value,
                         ),
                     ],
                   ),
@@ -387,44 +739,265 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   }
 
   buildTip(BuildContext context) {
+    final palette = ChoshiPalette.of(context);
     final isOutgoingOnly = bind.isOutgoingOnly();
     return Padding(
-      padding:
-          const EdgeInsets.only(left: 20.0, right: 16, top: 16.0, bottom: 5),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.start,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Column(
-            children: [
-              if (!isOutgoingOnly)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    translate("Your Desktop"),
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                ),
-            ],
+          ChoshiSectionLabel(
+            translate(isOutgoingOnly ? "Remote Desktops" : "Your Desktop"),
           ),
-          SizedBox(
-            height: 10.0,
+          const SizedBox(height: 8),
+          Text(
+            translate(isOutgoingOnly ? "outgoing_only_desk_tip" : "desk_tip"),
+            style: TextStyle(
+              fontSize: 11,
+              height: 1.45,
+              color: palette.textSecondary,
+            ),
           ),
-          if (!isOutgoingOnly)
-            Text(
-              translate("desk_tip"),
-              overflow: TextOverflow.clip,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          if (isOutgoingOnly)
-            Text(
-              translate("outgoing_only_desk_tip"),
-              overflow: TextOverflow.clip,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
         ],
       ),
     );
+  }
+
+  void _choshiRun(void Function() body) {
+    if (_choshiBusy) return;
+    setState(() => _choshiBusy = true);
+    try {
+      body();
+    } catch (e) {
+      if (mounted) setState(() => _choshiNote = 'error: $e');
+    } finally {
+      if (mounted) setState(() => _choshiBusy = false);
+    }
+  }
+
+  void _choshiRefreshAll() {
+    _choshiPollUsb();
+    _choshiPollAdb();
+    _choshiPollLane();
+    _choshiPollMonitors();
+  }
+
+  void _choshiPollUsb({bool updateNote = false}) {
+    if (!mounted) return;
+    try {
+      final data = jsonDecode(bind.choshiUsbInspect()) as Map<String, dynamic>;
+      final android = data['android'];
+      String badge;
+      if (android is Map<String, dynamic>) {
+        final speed = android['speed'] as String? ?? 'unknown';
+        final vendor = (android['vendor_id'] as num?)?.toInt() ?? 0;
+        final product = (android['product_id'] as num?)?.toInt() ?? 0;
+        badge = '${_choshiSpeedLabel(speed)}  '
+            '${vendor.toRadixString(16).toUpperCase().padLeft(4, '0')}:'
+            '${product.toRadixString(16).toUpperCase().padLeft(4, '0')}';
+      } else {
+        badge = 'no android device';
+      }
+      final note = data['note'] as String? ?? '';
+      if (badge != _choshiUsbBadge || (updateNote && note != _choshiNote)) {
+        setState(() {
+          _choshiUsbBadge = badge;
+          if (updateNote) _choshiNote = note;
+        });
+      }
+    } catch (e) {
+      debugPrint('choshi usb poll: $e');
+    }
+  }
+
+  void _choshiDetectUsb() {
+    _choshiPollUsb(updateNote: true);
+  }
+
+  void _choshiPollAdb() {
+    if (!mounted) return;
+    try {
+      final data = jsonDecode(bind.choshiAdbStatus()) as Map<String, dynamic>;
+      _applyChoshiAdb(data, updateNote: false);
+    } catch (e) {
+      debugPrint('choshi adb poll: $e');
+    }
+  }
+
+  void _choshiPollLane() {
+    if (!mounted) return;
+    if (!_choshiAdbRunning) {
+      if (_choshiLaneKbps != 0 || _choshiLaneBadge != 'idle') {
+        setState(() {
+          _choshiLaneKbps = 0;
+          _choshiLaneBadge = 'idle';
+        });
+      }
+      return;
+    }
+    try {
+      final data = jsonDecode(bind.choshiLaneStatus()) as Map<String, dynamic>;
+      final state = data['state'] as String? ?? 'stopped';
+      final kbps = (data['target_kbps'] as num?)?.toInt() ?? 0;
+      final badge = kbps > 0
+          ? '${(kbps / 1000).toStringAsFixed(1)} Mbps'
+          : state == 'connected'
+              ? 'awaiting telemetry'
+              : state.replaceAll('_', ' ');
+      if (kbps != _choshiLaneKbps || badge != _choshiLaneBadge) {
+        setState(() {
+          _choshiLaneKbps = kbps;
+          _choshiLaneBadge = badge;
+        });
+      }
+    } catch (e) {
+      debugPrint('choshi lane poll: $e');
+    }
+  }
+
+  void _choshiPollMonitors() {
+    if (!mounted) return;
+    try {
+      final data =
+          jsonDecode(bind.choshiDisplayMonitors()) as Map<String, dynamic>;
+      final rawTarget = data['target'];
+      final target =
+          rawTarget is Map ? Map<String, dynamic>.from(rawTarget) : null;
+      final presets = (data['presets'] as List?)
+              ?.whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList() ??
+          const <Map<String, dynamic>>[];
+      final supported = data['supported'] == true;
+      setState(() {
+        _choshiTarget = target;
+        _choshiPresets = presets;
+        _choshiDisplaySupported = supported;
+      });
+    } catch (e) {
+      debugPrint('choshi display poll: $e');
+    }
+  }
+
+  void _choshiApplyPreset(Map<String, dynamic> preset) {
+    final device = _choshiTarget?['device_name']?.toString() ?? '';
+    if (device.isEmpty) {
+      setState(() => _choshiNote = 'no locked panel to resize');
+      return;
+    }
+    final width = (preset['width'] as num?)?.toInt() ?? 0;
+    final height = (preset['height'] as num?)?.toInt() ?? 0;
+    final refresh = (preset['refresh_hz'] as num?)?.toInt() ?? 60;
+    _choshiRun(() {
+      final data = jsonDecode(bind.choshiDisplaySetResolution(
+        deviceName: device,
+        width: width,
+        height: height,
+        refreshHz: refresh,
+      )) as Map<String, dynamic>;
+      setState(() {
+        _choshiNote = data['ok'] == true
+            ? 'mode applied · $width×$height @$refresh Hz'
+            : 'mode failed: ${data['error'] ?? 'unknown'}';
+      });
+      _choshiPollMonitors();
+    });
+  }
+
+  void _choshiLockPanel() {
+    _choshiRun(() {
+      final data =
+          jsonDecode(bind.choshiDisplayLock(preferredId: 'CHOSHI_VDD_01'))
+              as Map<String, dynamic>;
+      final target = data['target'];
+      final device =
+          target is Map ? target['device_string']?.toString() ?? 'panel' : null;
+      setState(() {
+        _choshiNote = device == null
+            ? 'CHOSHI_VDD_01 not enumerated'
+            : 'locked to $device';
+      });
+      _choshiPollMonitors();
+    });
+  }
+
+  String _choshiSpeedLabel(String speed) {
+    switch (speed) {
+      case 'high':
+        return 'USB 2.0 · 480 Mbps';
+      case 'super_speed':
+        return 'USB 3.1 · 5 Gbps';
+      case 'super_speed_plus':
+        return 'USB 3.1 · 10 Gbps';
+      case 'full':
+        return 'USB 1.1 · 12 Mbps';
+      case 'low':
+        return 'USB 1.1 · 1.5 Mbps';
+      default:
+        return 'link unknown';
+    }
+  }
+
+  void _choshiStartAdb() {
+    _choshiRun(() {
+      final data = jsonDecode(
+              bind.choshiAdbStart(videoPort: 7001, inputPort: 7002, serial: ''))
+          as Map<String, dynamic>;
+      _applyChoshiAdb(data);
+      _choshiPollLane();
+      _choshiPollMonitors();
+    });
+  }
+
+  void _choshiStopAdb() {
+    _choshiRun(() {
+      final data = jsonDecode(bind.choshiAdbStop()) as Map<String, dynamic>;
+      _applyChoshiAdb(data);
+      _choshiPollLane();
+      _choshiPollMonitors();
+    });
+  }
+
+  void _choshiPenTest() {
+    _choshiRun(() {
+      final data = jsonDecode(bind.choshiPenTest(
+          x: -1.0,
+          y: -1.0,
+          pressure: 2048,
+          tiltX: 12,
+          tiltY: -8)) as Map<String, dynamic>;
+      setState(() {
+        _choshiNote = data['ok'] == true
+            ? 'pen injected at ${(data['x'] as num?)?.round()}×'
+                '${(data['y'] as num?)?.round()}'
+            : 'pen injection failed: ${data['error'] ?? 'unknown'}';
+      });
+    });
+  }
+
+  void _applyChoshiAdb(Map<String, dynamic> data, {bool updateNote = true}) {
+    final state = data['state'] as String? ?? 'stopped';
+    final running = state == 'forwarded' || state == 'waiting_for_device';
+    final note = data['last_error'] as String? ?? _choshiAdbNote(data);
+    if (!mounted ||
+        (running == _choshiAdbRunning &&
+            (!updateNote || note == _choshiNote))) {
+      return;
+    }
+    setState(() {
+      _choshiAdbRunning = running;
+      if (updateNote) _choshiNote = note;
+    });
+  }
+
+  String _choshiAdbNote(Map<String, dynamic> data) {
+    final serial = data['serial'] as String?;
+    if (serial == null || serial.isEmpty) {
+      return data['state'] == 'waiting_for_device'
+          ? 'waiting for an authorised USB device'
+          : '';
+    }
+    return 'attached $serial · tcp:${data['video_port']} / tcp:${data['input_port']}';
   }
 
   Widget buildHelpCards(String updateUrl) {
@@ -446,8 +1019,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
       final isToUpdate = (isWindows || isMacOS) && bind.mainIsInstalled();
       String btnText = isToUpdate ? 'Update' : 'Download';
       GestureTapCallback onPressed = () async {
-        final Uri url = Uri.parse('https://rustdesk.com/download');
-        await launchUrl(url);
+        await launchUrl(Uri.parse(ChoshiLinks.releases));
       };
       if (isToUpdate) {
         onPressed = () {
@@ -462,7 +1034,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
           closeButton: true,
           help: isToUpdate ? 'Changelog' : null,
           link: isToUpdate
-              ? 'https://github.com/rustdesk/rustdesk/releases/tag/${bind.mainGetNewVersion()}'
+              ? '${ChoshiLinks.releases}/tag/${bind.mainGetNewVersion()}'
               : null);
     }
     if (systemError.isNotEmpty) {
@@ -549,22 +1121,20 @@ class _DesktopHomePageState extends State<DesktopHomePage>
           },
               marginTop: LinuxCards.isEmpty ? 20.0 : 5.0,
               help: 'Help',
-              link: currentIsWayland
-                  ? 'https://rustdesk.com/docs/en/client/linux/#x11-required'
-                  : 'https://rustdesk.com/docs/en/client/linux/#login-screen'));
+              link: ChoshiLinks.docs));
         }
       } else if (bind.mainCurrentIsWayland()) {
         LinuxCards.add(buildInstallCard(
             "Warning", "wayland_experiment_tip", "", () async {},
             marginTop: LinuxCards.isEmpty ? 20.0 : 5.0,
             help: 'Help',
-            link: 'https://rustdesk.com/docs/en/client/linux/#x11-required'));
+            link: ChoshiLinks.docs));
       } else if (bind.mainIsLoginWayland()) {
         LinuxCards.add(buildInstallCard("Warning",
             "Login screen using Wayland is not supported", "", () async {},
             marginTop: LinuxCards.isEmpty ? 20.0 : 5.0,
             help: 'Help',
-            link: 'https://rustdesk.com/docs/en/client/linux/#login-screen'));
+            link: ChoshiLinks.docs));
       }
       if (LinuxCards.isNotEmpty) {
         return Column(
@@ -585,7 +1155,8 @@ class _DesktopHomePageState extends State<DesktopHomePage>
               exit(0);
             }
           },
-          child: Text(quitButtonText.isEmpty ? translate('Quit') : quitButtonText),
+          child:
+              Text(quitButtonText.isEmpty ? translate('Quit') : quitButtonText),
         ),
       ).marginAll(14);
     }
@@ -618,98 +1189,71 @@ class _DesktopHomePageState extends State<DesktopHomePage>
       }
     }
 
-    return Stack(
-      children: [
-        Container(
-          margin: EdgeInsets.fromLTRB(
-              0, marginTop, 0, bind.isIncomingOnly() ? marginTop : 0),
-          child: Container(
-              decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                begin: Alignment.centerLeft,
-                end: Alignment.centerRight,
-                colors: [
-                  Color.fromARGB(255, 226, 66, 188),
-                  Color.fromARGB(255, 244, 114, 124),
+    final palette = ChoshiPalette.of(context);
+    return ChoshiCard(
+      margin: EdgeInsets.fromLTRB(
+          16, marginTop, 16, bind.isIncomingOnly() ? marginTop : 0),
+      padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+      child: Stack(
+        children: [
+          Padding(
+            padding: EdgeInsets.only(right: closeButton == true ? 26 : 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (title.isNotEmpty) ...[
+                  ChoshiMonoText(translate(title), size: 9, letterSpacing: 1.2),
+                  const SizedBox(height: 6),
                 ],
-              )),
-              padding: EdgeInsets.all(20),
-              child: Column(
-                  mainAxisAlignment: MainAxisAlignment.start,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: (title.isNotEmpty
-                          ? <Widget>[
-                              Center(
-                                  child: Text(
-                                translate(title),
-                                style: TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 15),
-                              ).marginOnly(bottom: 6)),
-                            ]
-                          : <Widget>[]) +
-                      <Widget>[
-                        if (content.isNotEmpty)
-                          Text(
-                            translate(content),
-                            style: TextStyle(
-                                height: 1.5,
-                                color: Colors.white,
-                                fontWeight: FontWeight.normal,
-                                fontSize: 13),
-                          ).marginOnly(bottom: 20)
-                      ] +
-                      (btnText.isNotEmpty
-                          ? <Widget>[
-                              Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    FixedWidthButton(
-                                      width: 150,
-                                      padding: 8,
-                                      isOutline: true,
-                                      text: translate(btnText),
-                                      textColor: Colors.white,
-                                      borderColor: Colors.white,
-                                      textSize: 20,
-                                      radius: 10,
-                                      onTap: onPressed,
-                                    )
-                                  ])
-                            ]
-                          : <Widget>[]) +
-                      (help != null
-                          ? <Widget>[
-                              Center(
-                                  child: InkWell(
-                                      onTap: () async =>
-                                          await launchUrl(Uri.parse(link!)),
-                                      child: Text(
-                                        translate(help),
-                                        style: TextStyle(
-                                            decoration:
-                                                TextDecoration.underline,
-                                            color: Colors.white,
-                                            fontSize: 12),
-                                      )).marginOnly(top: 6)),
-                            ]
-                          : <Widget>[]))),
-        ),
-        if (closeButton != null && closeButton == true)
-          Positioned(
-            top: 18,
-            right: 0,
-            child: IconButton(
-              icon: Icon(
-                Icons.close,
-                color: Colors.white,
-                size: 20,
-              ),
-              onPressed: closeCard,
+                if (content.isNotEmpty) ...[
+                  Text(
+                    translate(content),
+                    style: TextStyle(
+                      height: 1.45,
+                      color: palette.textSecondary,
+                      fontSize: 11.5,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                if (btnText.isNotEmpty)
+                  ChoshiPillButton(
+                    label: translate(btnText),
+                    compact: true,
+                    filled: true,
+                    onPressed: onPressed,
+                  ),
+                if (help != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: GestureDetector(
+                      onTap: () async => await launchUrl(Uri.parse(link!)),
+                      child: Text(
+                        translate(help),
+                        style: TextStyle(
+                          decoration: TextDecoration.underline,
+                          color: palette.textMuted,
+                          fontSize: 10,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
-      ],
+          if (closeButton == true)
+            Positioned(
+              top: -8,
+              right: -4,
+              child: ChoshiIconButton(
+                icon: Icons.close,
+                tooltip: translate('Close'),
+                size: 14,
+                onPressed: closeCard,
+              ),
+            ),
+        ],
+      ),
     );
   }
 
@@ -727,6 +1271,13 @@ class _DesktopHomePageState extends State<DesktopHomePage>
       if (v != svcStopped.value) {
         svcStopped.value = v;
         setState(() {});
+      }
+      if (isWindows) {
+        _choshiPollTick++;
+        if (_choshiPollTick % 2 == 0) _choshiPollUsb();
+        if (_choshiPollTick % 3 == 0) _choshiPollAdb();
+        if (_choshiPollTick % 5 == 0) _choshiPollLane();
+        if (_choshiPollTick % 10 == 0) _choshiPollMonitors();
       }
       if (watchIsCanScreenRecording) {
         if (bind.mainIsCanScreenRecording(prompt: false)) {
@@ -765,6 +1316,9 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         }
       }
     });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && isWindows) _choshiRefreshAll();
+    });
     Get.put<RxBool>(svcStopped, tag: 'stop-service');
     rustDeskWinManager.registerActiveWindowListener(onActiveWindowChanged);
 
@@ -786,7 +1340,8 @@ class _DesktopHomePageState extends State<DesktopHomePage>
 
     bool isChattyMethod(String methodName) {
       switch (methodName) {
-        case kWindowBumpMouse: return true;
+        case kWindowBumpMouse:
+          return true;
       }
 
       return false;
@@ -795,7 +1350,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     rustDeskWinManager.setMethodHandler((call, fromWindowId) async {
       if (!isChattyMethod(call.method)) {
         debugPrint(
-          "[Main] call ${call.method} with args ${call.arguments} from window $fromWindowId");
+            "[Main] call ${call.method} with args ${call.arguments} from window $fromWindowId");
       }
       if (call.method == kWindowMainWindowOnTop) {
         windowOnTop(null);
@@ -824,9 +1379,8 @@ class _DesktopHomePageState extends State<DesktopHomePage>
           loginMethod: call.arguments['loginMethod'] ?? '',
         );
       } else if (call.method == kWindowBumpMouse) {
-        return RdPlatformChannel.instance.bumpMouse(
-          dx: call.arguments['dx'],
-          dy: call.arguments['dy']);
+        return RdPlatformChannel.instance
+            .bumpMouse(dx: call.arguments['dx'], dy: call.arguments['dy']);
       } else if (call.method == kWindowEventMoveTabToNewWindow) {
         final args = call.arguments.split(',');
         int? windowId;
@@ -979,7 +1533,7 @@ void setPasswordDialog({VoidCallback? notEmptyCallback}) async {
       title: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.key, color: MyTheme.accent),
+          Icon(Icons.key, color: ChoshiPalette.of(context).textPrimary),
           Text(translate("Set Password")).paddingOnly(left: 10),
         ],
       ),

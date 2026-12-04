@@ -1,0 +1,1214 @@
+
+<!DOCTYPE html>
+
+<html lang="en" data-base-path="/ChoshiDesk/" data-base-mode="oled" data-accent="monochrome" data-topbar-pos="top" data-shell="app">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>What ChoshiDesk is — ChoshiDesk</title>
+  <meta name="description" content="A wired second screen for Windows, built on a tablet you already own." />
+  <meta name="generator" content="ChoshiDesk website builder" />
+  <meta name="build-id" content="1796410886" />
+
+  
+  <meta name="keywords" content="choshidesk, second screen, extended display, android tablet, usb display, adb, windows ink, stylus, pen pressure, low latency, offline, open source, pen display" />
+  
+
+  <link rel="canonical" href="https://valiantzippu.github.io/ChoshiDesk/docs/start/what-is-choshidesk/" />
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="ChoshiDesk" />
+  <meta property="og:title" content="What ChoshiDesk is — ChoshiDesk" />
+  <meta property="og:description" content="A wired second screen for Windows, built on a tablet you already own." />
+  <meta property="og:url" content="https://valiantzippu.github.io/ChoshiDesk/docs/start/what-is-choshidesk/" />
+  <meta property="og:image" content="https://valiantzippu.github.io/ChoshiDesk/assets/images/og-cover.svg" />
+
+  <!-- Twitter -->
+  <meta name="twitter:card" content="summary_large_image" />
+  
+  <meta name="twitter:title" content="What ChoshiDesk is — ChoshiDesk" />
+  <meta name="twitter:description" content="A wired second screen for Windows, built on a tablet you already own." />
+  <meta name="twitter:image" content="https://valiantzippu.github.io/ChoshiDesk/assets/images/og-cover.svg" />
+
+  <!-- Icons: the desktop mark ships as SVG and is copied to favicon.svg by
+       the build, so no raster brand pipeline is required. -->
+  <link rel="icon" href="/ChoshiDesk/assets/images/favicon.svg" type="image/svg+xml" />
+  <link rel="icon" href="/ChoshiDesk/assets/images/favicon-32x32.png" sizes="32x32" type="image/png" />
+  <link rel="apple-touch-icon" href="/ChoshiDesk/assets/images/apple-touch-icon.png" />
+
+  <!-- Structured data -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "ChoshiDesk (澄視デスク)",
+    "alternateName": "澄視デスク",
+    "applicationCategory": "UtilitiesApplication",
+    "operatingSystem": "Windows, Android",
+    "description": "ChoshiDesk turns an Android tablet into a wired, pen-accurate second screen for Windows. One USB-C cable, no accounts, no cloud \u2014 every frame and every stylus sample stays on your desk.",
+    "url": "https://valiantzippu.github.io/ChoshiDesk",
+    "softwareVersion": "0.1.0",
+    "license": "https://www.gnu.org/licenses/agpl-3.0.html",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+  }
+  </script>
+
+  <!-- Fonts: Chiru is bundled (assets/fonts/chirufont.ttf) and declared in
+       tokens.css; only the mono face is fetched, with a system fallback. -->
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&display=swap" />
+
+  <!-- Styles -->
+  <link rel="stylesheet" href="/ChoshiDesk/assets/styles/tokens.css?v=1796410886" />
+  <link rel="stylesheet" href="/ChoshiDesk/assets/styles/themes.css?v=1796410886" />
+  <link rel="stylesheet" href="/ChoshiDesk/assets/styles/base.css?v=1796410886" />
+  <link rel="stylesheet" href="/ChoshiDesk/assets/styles/layout.css?v=1796410886" />
+  <link rel="stylesheet" href="/ChoshiDesk/assets/styles/components.css?v=1796410886" />
+  <link rel="stylesheet" href="/ChoshiDesk/assets/styles/search-refine.css?v=1796410886" />
+  
+  <link rel="stylesheet" href="/ChoshiDesk/assets/styles/slides.css?v=1796410886" />
+  <link rel="stylesheet" href="/ChoshiDesk/assets/styles/prose.css?v=1796410886" />
+  <link rel="stylesheet" href="/ChoshiDesk/assets/styles/animations.css?v=1796410886" />
+  <link rel="stylesheet" href="/ChoshiDesk/assets/styles/utilities.css?v=1796410886" />
+
+  <!-- Apply persisted theme before first paint (no flash of the wrong theme) -->
+  <script>
+    (function () {
+      try {
+        var theme = JSON.parse(localStorage.getItem("choshi:theme"));
+        var root = document.documentElement;
+        if (theme && theme.baseMode) {
+          root.dataset.baseMode = theme.baseMode;
+          root.dataset.accent = theme.accent || "monochrome";
+          root.dataset.glass = theme.glass ? "true" : "false";
+        } else {
+          root.dataset.baseMode =
+            window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "oled";
+          root.dataset.accent = "monochrome";
+        }
+      } catch (e) {}
+    })();
+  </script>
+  
+</head>
+
+<body class="">
+  
+  
+
+  <a class="skip-link" href="#mainContent">Skip to content</a>
+
+  
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none" aria-hidden="true">
+  <defs>
+    <symbol id="icon-plus" viewBox="0 0 24 24">
+      <path d="M12 5v14M5 12h14"/>
+    </symbol>
+    <symbol id="icon-git-commit" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="3.5"/><path d="M12 2v6.5M12 15.5V22M4 12h4.5M15.5 12H20"/>
+    </symbol>
+    <symbol id="icon-dashboard" viewBox="0 0 24 24">
+      <rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/>
+      <rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/>
+    </symbol>
+    <symbol id="icon-layers" viewBox="0 0 24 24">
+      <path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="m3 13 9 5 9-5"/><path d="m3 17 9 5 9-5"/>
+    </symbol>
+    <symbol id="icon-image" viewBox="0 0 24 24">
+      <rect x="3" y="4" width="18" height="16" rx="3"/>
+      <circle cx="9" cy="10" r="2"/><path d="m4 18 6-6 4 4 3-3 3 3"/>
+    </symbol>
+    <symbol id="icon-palette" viewBox="0 0 24 24">
+      <path d="M12 3a9 9 0 0 0 0 18h1.5a1.5 1.5 0 0 0 0-3H12a2 2 0 0 1-2-2v0a2 2 0 0 1 2-2h3a2 2 0 0 0 2-2v-1a5 5 0 0 0-5-5Z"/>
+      <circle cx="8" cy="9" r="1"/><circle cx="11" cy="6.5" r="1"/><circle cx="15" cy="7" r="1"/>
+    </symbol>
+    <symbol id="icon-download" viewBox="0 0 24 24">
+      <path d="M12 3v12"/><path d="m6 10 6 6 6-6"/><path d="M4 20h16"/>
+    </symbol>
+    <symbol id="icon-book" viewBox="0 0 24 24">
+      <path d="M12 6.5C10.5 4.8 8.3 4 5.5 4c-1 0-2 .2-2.5.5v14c.5-.3 1.5-.5 2.5-.5 2.8 0 5 .8 6.5 2.5 1.5-1.7 3.7-2.5 6.5-2.5 1 0 2 .2 2.5.5v-14C21 4.2 20 4 19 4c-2.8 0-5 .8-6.5 2.5Z"/>
+      <path d="M12 6.5V21"/>
+    </symbol>
+    <symbol id="icon-compass" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5 5-2Z"/>
+    </symbol>
+    <symbol id="icon-help" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 5 0c0 1.6-2.5 2-2.5 3.8"/><circle cx="12" cy="16.5" r="0.5" fill="currentColor" stroke="none"/>
+    </symbol>
+    <symbol id="icon-keyboard" viewBox="0 0 24 24">
+      <rect x="2" y="6" width="20" height="13" rx="2"/>
+      <path d="M6 9.5h.01M10 9.5h.01M14 9.5h.01M18 9.5h.01M7 13h10M6 16h.01M10 16h.01M14 16h.01"/>
+    </symbol>
+    <symbol id="icon-milestone" viewBox="0 0 24 24">
+      <path d="M5 3v18"/><path d="M5 4h11l2.5 3.5L16 11H5"/>
+    </symbol>
+    <symbol id="icon-history" viewBox="0 0 24 24">
+      <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 8v4l3 2"/>
+    </symbol>
+    <symbol id="icon-contribute" viewBox="0 0 24 24">
+      <path d="M12 20.5S4 15.5 4 9.8A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 8 2.8c0 5.7-8 10.7-8 10.7Z"/>
+    </symbol>
+    <symbol id="icon-puzzle" viewBox="0 0 24 24">
+      <path d="M9 4h6v3h1a2 2 0 0 1 2 2v1h-3a1.5 1.5 0 0 0 0 3h3v1a2 2 0 0 1-2 2h-1v-3a1.5 1.5 0 0 0-3 0v3H9v-1a2 2 0 0 1-2-2v-1h3a1.5 1.5 0 0 0 0-3H7V9a2 2 0 0 1 2-2v-3Z"/>
+    </symbol>
+    <symbol id="icon-users" viewBox="0 0 24 24">
+      <circle cx="9" cy="8" r="3.5"/><path d="M3.5 20a5.5 5.5 0 0 1 11 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.5a4.5 4.5 0 0 1 4.5 4.5"/>
+    </symbol>
+    <symbol id="icon-scale" viewBox="0 0 24 24">
+      <path d="M12 4v16"/><path d="M8 4h8"/><path d="M4 8l-1 6a3 3 0 0 0 6 0L8 8"/><path d="M16 8l-1 6a3 3 0 0 0 6 0l-1-6"/><path d="M3 20h18"/>
+    </symbol>
+    <symbol id="icon-shield" viewBox="0 0 24 24">
+      <path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6l-7-3Z"/>
+    </symbol>
+    <symbol id="icon-tag" viewBox="0 0 24 24">
+      <path d="M3 3h8l10 10-8 8L3 11V3Z"/><circle cx="8" cy="8" r="1.5"/>
+    </symbol>
+    <symbol id="icon-chat" viewBox="0 0 24 24">
+      <path d="M21 12a8 8 0 0 1-8 8H4l2.5-3A8 8 0 1 1 21 12Z"/>
+    </symbol>
+    <symbol id="icon-github" viewBox="0 0 24 24">
+      <path fill="currentColor" stroke="none" d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.9-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.9 1.52 2.34 1.08 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.56-1.11-4.56-4.94 0-1.1.39-1.99 1.03-2.69-.1-.25-.45-1.27.1-2.64 0 0 .84-.27 2.75 1.02a9.58 9.58 0 0 1 5 0c1.91-1.3 2.75-1.02 2.75-1.02.55 1.37.2 2.39.1 2.64.64.7 1.03 1.6 1.03 2.69 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85v2.74c0 .27.18.58.69.48A10 10 0 0 0 12 2Z"/>
+    </symbol>
+    <symbol id="icon-search" viewBox="0 0 24 24">
+      <circle cx="11" cy="11" r="7"/><path d="m20 20-4.5-4.5"/>
+    </symbol>
+    <symbol id="icon-close" viewBox="0 0 24 24">
+      <path d="M6 6l12 12M18 6 6 18"/>
+    </symbol>
+    <symbol id="icon-info" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="8" r="0.5" fill="currentColor" stroke="none"/>
+    </symbol>
+    <symbol id="icon-sun" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="4.5"/>
+      <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.5 17.5 5 19"/>
+    </symbol>
+    <symbol id="icon-moon" viewBox="0 0 24 24">
+      <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z"/>
+    </symbol>
+    <symbol id="icon-layout" viewBox="0 0 24 24">
+      <rect x="3" y="3" width="18" height="18" rx="3"/>
+      <path d="M9 3v18M3 12h6"/>
+    </symbol>
+    <symbol id="icon-grip" viewBox="0 0 24 24">
+      <circle cx="9" cy="6" r="1.3" fill="currentColor" stroke="none"/>
+      <circle cx="15" cy="6" r="1.3" fill="currentColor" stroke="none"/>
+      <circle cx="9" cy="12" r="1.3" fill="currentColor" stroke="none"/>
+      <circle cx="15" cy="12" r="1.3" fill="currentColor" stroke="none"/>
+      <circle cx="9" cy="18" r="1.3" fill="currentColor" stroke="none"/>
+      <circle cx="15" cy="18" r="1.3" fill="currentColor" stroke="none"/>
+    </symbol>
+    <symbol id="icon-copy" viewBox="0 0 24 24">
+      <rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+    </symbol>
+    <symbol id="icon-check" viewBox="0 0 24 24">
+      <path d="m4 12.5 5 5L20 6.5"/>
+    </symbol>
+    <symbol id="icon-arrow-right" viewBox="0 0 24 24">
+      <path d="M4 12h16"/><path d="m14 6 6 6-6 6"/>
+    </symbol>
+    <symbol id="icon-arrow-left" viewBox="0 0 24 24">
+      <path d="M20 12H4"/><path d="m10 6-6 6 6 6"/>
+    </symbol>
+    <symbol id="icon-arrow-up" viewBox="0 0 24 24">
+      <path d="M12 20V4"/><path d="m6 10 6-6 6 6"/>
+    </symbol>
+    <symbol id="icon-arrow-down" viewBox="0 0 24 24">
+      <path d="M12 4v16"/><path d="m6 14 6 6 6-6"/>
+    </symbol>
+    <symbol id="icon-chevron-down" viewBox="0 0 24 24">
+      <path d="m6 9 6 6 6-6"/>
+    </symbol>
+    <symbol id="icon-chevron-right" viewBox="0 0 24 24">
+      <path d="m9 6 6 6-6 6"/>
+    </symbol>
+    <symbol id="icon-pin" viewBox="0 0 24 24">
+      <path d="M12 17v5"/><path d="M9 3h6l-1 7 3 2.5v1.5H7v-1.5L10 10 9 3Z"/>
+    </symbol>
+    <symbol id="icon-align-center" viewBox="0 0 24 24">
+      <path d="M4 6h16M7 12h10M10 18h4"/>
+    </symbol>
+    <symbol id="icon-external" viewBox="0 0 24 24">
+      <path d="M14 4h6v6"/><path d="M20 4 10 14"/><path d="M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/>
+    </symbol>
+    <symbol id="icon-menu" viewBox="0 0 24 24">
+      <path d="M4 7h16M4 12h16M4 17h16"/>
+    </symbol>
+    <symbol id="icon-star" viewBox="0 0 24 24">
+      <path fill="currentColor" stroke="none" d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.3l-5.9 3.2 1.2-6.5L2.5 9.4l6.6-.9 2.9-6Z"/>
+    </symbol>
+    <symbol id="icon-terminal" viewBox="0 0 24 24">
+      <rect x="2.5" y="4.5" width="19" height="15" rx="2"/>
+      <path d="m7 9 3 3-3 3"/><path d="M12.5 15H17"/>
+    </symbol>
+    <symbol id="icon-file" viewBox="0 0 24 24">
+      <path d="M6 2.5h8L20 8.5v13H6v-19Z"/><path d="M14 2.5v6h6"/>
+    </symbol>
+    <symbol id="icon-sparkles" viewBox="0 0 24 24">
+      <path d="M12 4 13.8 9 19 10.8 13.8 12.6 12 17.8 10.2 12.6 5 10.8 10.2 9 12 4Z"/>
+      <path d="M19 3.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7.7-1.8ZM5 15l.6 1.4L7 17l-1.4.6L5 19l-.6-1.4L3 17l1.4-.6L5 15Z"/>
+    </symbol>
+    <symbol id="icon-flag" viewBox="0 0 24 24">
+      <path d="M5 21V4"/><path d="M5 4h12l-2 4 2 4H5"/>
+    </symbol>
+    <symbol id="icon-eye" viewBox="0 0 24 24">
+      <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/>
+      <circle cx="12" cy="12" r="3"/>
+    </symbol>
+    <symbol id="icon-edit" viewBox="0 0 24 24">
+      <path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17l-1 4Z"/>
+    </symbol>
+    <symbol id="icon-play" viewBox="0 0 24 24">
+      <path fill="currentColor" stroke="none" d="M8 5.5v13l11-6.5L8 5.5Z"/>
+    </symbol>
+    <symbol id="icon-zap" viewBox="0 0 24 24">
+      <path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z"/>
+    </symbol>
+    <symbol id="icon-clock" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>
+    </symbol>
+    <symbol id="icon-windows" viewBox="0 0 24 24">
+      <path fill="currentColor" stroke="none" d="M0 3.85 9.75 2.5v8.63H0V3.85Zm10.87-1.5L24 .5v10.63H10.87V2.35ZM0 12.87h9.75v8.63L0 20.15v-7.28Zm10.87 0H24V23.5l-13.13-1.85v-8.78Z"/>
+    </symbol>
+    <symbol id="icon-apple" viewBox="0 0 24 24">
+      <path fill="currentColor" stroke="none" d="M16.7 12.8c0-2.2 1.8-3.2 1.9-3.3-1-1.5-2.6-1.7-3.2-1.7-1.3-.1-2.6.8-3.3.8-.7 0-1.7-.8-2.9-.8-1.5 0-2.9.9-3.6 2.2-1.6 2.7-.4 6.7 1.1 8.9.7 1.1 1.6 2.3 2.8 2.2 1.1 0 1.5-.7 2.9-.7s1.7.7 2.9.7c1.2 0 2-1.1 2.7-2.2.9-1.2 1.2-2.4 1.2-2.5-.1 0-2.4-.9-2.5-3.6ZM14.2 6c.6-.7 1-1.7.9-2.7-.9 0-1.9.6-2.5 1.3-.6.6-1.1 1.7-.9 2.7 1 0 1.9-.5 2.5-1.3Z"/>
+    </symbol>
+    <symbol id="icon-android" viewBox="0 0 24 24">
+      <path fill="currentColor" stroke="none" d="M17.5 8.6 19 6a.4.4 0 0 0-.7-.4l-1.5 2.6A9.8 9.8 0 0 0 12 7.2c-1.7 0-3.4.4-4.8 1L5.7 5.6A.4.4 0 0 0 5 6l1.5 2.6C3.9 10 2.4 12.4 2.2 15h19.6c-.2-2.6-1.7-5-4.3-6.4ZM7.5 12.7a1 1 0 1 1 0-2 1 1 0 0 1 0 2Zm9 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2ZM2.3 16.5c0 3 1.8 5.5 4.1 5.5h.3V16h-.3c-1.6 0-3.1.2-4.1.5Zm15-.5v5.5h.3c2.3 0 4.1-2.5 4.1-5.5-1-.3-2.5-.5-4.1-.5h-.3ZM7.5 16v6h.1c1 0 1.9-.4 2.6-1.1V16H7.5Zm6.3 0v4.9c.7.7 1.6 1.1 2.6 1.1h.1v-6h-2.7Z"/>
+    </symbol>
+    <symbol id="icon-linux" viewBox="0 0 24 24">
+      <path fill="currentColor" stroke="none" d="M12 .5c2 0 3.4 1.2 3.4 3.4 0 1-.2 2-.4 2.9 1 1.5 2.2 3.3 2.9 5.2.7-.9 1.5-1.6 2.4-1.9-.5 1.4-.4 3.2.1 4.9.9 2.9.6 5.5-2.5 6.3-1.8.5-3.9.7-5.9.7s-4.1-.2-5.9-.7c-3.1-.8-3.4-3.4-2.5-6.3.5-1.7.6-3.5.1-4.9.9.3 1.7 1 2.4 1.9.7-1.9 1.9-3.7 2.9-5.2-.2-.9-.4-1.9-.4-2.9C8.6 1.7 10 .5 12 .5Zm-1.6 4.6c-.5 0-.9.5-.9 1.1s.4 1.1.9 1.1.9-.5.9-1.1-.4-1.1-.9-1.1Zm3.2 0c-.5 0-.9.5-.9 1.1s.4 1.1.9 1.1.9-.5.9-1.1-.4-1.1-.9-1.1ZM12 9.4c-.6 0-1.4.5-2.1 1.1-.5.5-1.2.9-1.2 1.5 0 .9 1.6 1.5 3.3 1.5s3.3-.6 3.3-1.5c0-.6-.7-1-1.2-1.5-.7-.6-1.5-1.1-2.1-1.1Zm-2.7 6.1c-.9 0-1.6.6-1.6 1.4 0 .9 1 1.8 2.2 1.8.8 0 1.5-.4 2.1-.4s1.3.4 2.1.4c1.2 0 2.2-.9 2.2-1.8 0-.8-.7-1.4-1.6-1.4-.7 0-1.4.4-2.7.4-1.3 0-2-.4-2.7-.4Z"/>
+    </symbol>
+    <symbol id="icon-mobile" viewBox="0 0 24 24">
+      <rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/>
+      <path d="M11 5h2M10.5 18.5h3"/>
+    </symbol>
+    <symbol id="icon-ios" viewBox="0 0 24 24">
+      <rect x="7" y="2.5" width="10" height="19" rx="3"/>
+      <path d="M10.5 5.5h3"/>
+      <circle cx="12" cy="18" r="1"/>
+    </symbol>
+    <symbol id="icon-monitor" viewBox="0 0 24 24">
+      <rect x="3" y="4" width="18" height="13" rx="2"/>
+      <path d="M9 21h6M12 17v4"/>
+    </symbol>
+    <symbol id="icon-lock" viewBox="0 0 24 24">
+      <rect x="5" y="11" width="14" height="10" rx="2"/>
+      <path d="M8 11V8a4 4 0 0 1 8 0v3"/>
+    </symbol>
+    <symbol id="icon-heart" viewBox="0 0 24 24">
+      <path d="M12 20.5S4 15.5 4 9.8A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 8 2.8c0 5.7-8 10.7-8 10.7Z"/>
+    </symbol>
+    <symbol id="icon-folder" viewBox="0 0 24 24">
+      <path d="M3 6a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6Z"/>
+    </symbol>
+    <symbol id="icon-rss" viewBox="0 0 24 24">
+      <path d="M4 4a16 16 0 0 1 16 16"/><path d="M4 11a9 9 0 0 1 9 9"/><circle cx="5.5" cy="18.5" r="1.3" fill="currentColor" stroke="none"/>
+    </symbol>
+    <symbol id="icon-bolt" viewBox="0 0 24 24">
+      <path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z"/>
+    </symbol>
+    <symbol id="icon-grid" viewBox="0 0 24 24">
+      <rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/>
+      <rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>
+    </symbol>
+    <symbol id="icon-pen" viewBox="0 0 24 24">
+      <path d="m4 20 1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1Z"/><path d="m14 6.5 3 3"/>
+    </symbol>
+    <symbol id="icon-flip" viewBox="0 0 24 24">
+      <rect x="3" y="5" width="18" height="8" rx="2"/><rect x="6" y="16" width="12" height="4" rx="1.5"/>
+      <path d="M6.5 3v2M17.5 3v2"/>
+    </symbol>
+    <symbol id="icon-review" viewBox="0 0 24 24">
+      <path d="M12 3v18"/><path d="m6 7 6 6 6-6"/><path d="M4 21h16"/>
+    </symbol>
+    <symbol id="icon-dark-mode" viewBox="0 0 24 24">
+      <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z"/>
+    </symbol>
+    <symbol id="icon-offline" viewBox="0 0 24 24">
+      <path d="M12 3a8.5 8.5 0 0 1 8.5 8.5c0 1.6-.4 3-1.2 4.3M3.7 15.5A8.4 8.4 0 0 1 3.5 11.5"/>
+      <path d="M7 21h10"/><path d="M12 13v5"/><path d="M4 4l16 16"/>
+    </symbol>
+    <symbol id="icon-sync" viewBox="0 0 24 24">
+      <path d="M4 10a8 8 0 0 1 14.5-2.5"/><path d="M20 6v4h-4"/>
+      <path d="M20 14a8 8 0 0 1-14.5 2.5"/><path d="M4 18v-4h4"/>
+    </symbol>
+    <symbol id="icon-settings" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="3"/>
+      <path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3 1a7 7 0 0 0-2-1.2L14.2 3h-4l-.4 2.7a7 7 0 0 0-2 1.2l-2.3-1-2 3.4 2 1.5A7 7 0 0 0 5.1 12c0 .4 0 .8.1 1.2l-2 1.5 2 3.4 2.3-1c.6.5 1.3.9 2 1.2l.4 2.7h4l.4-2.7a7 7 0 0 0 2-1.2l2.3 1 2-3.4-2-1.5c.1-.4.1-.8.1-1.2Z"/>
+    </symbol>
+    <symbol id="icon-font" viewBox="0 0 24 24">
+      <path d="M5 6h14"/><path d="M12 6v13"/><path d="M9 19h6"/>
+    </symbol>
+    <symbol id="icon-globe" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9"/>
+      <path d="M3 12h18M12 3c2.5 2.5 4 5.5 4 9s-1.5 6.5-4 9c-2.5-2.5-4-5.5-4-9s1.5-6.5 4-9Z"/>
+    </symbol>
+    <symbol id="icon-chart" viewBox="0 0 24 24">
+      <path d="M4 20V4"/><path d="M4 20h16"/><path d="M8 16v-5"/><path d="M13 16V7"/><path d="M18 16v-3"/>
+    </symbol>
+    <symbol id="icon-api" viewBox="0 0 24 24">
+      <path d="M7 8 3 12l4 4M17 8l4 4-4 4M14 4l-4 16"/>
+    </symbol>
+  </defs>
+</svg>
+
+  
+  
+
+
+
+<header class="floatnav" data-floatnav>
+  <div class="floatnav-inner">
+    <a class="floatnav-brand" href="/ChoshiDesk/" aria-label="ChoshiDesk home">
+      <span class="floatnav-logo floatnav-logo-smart" aria-hidden="true">
+        <span class="brand-ink"></span>
+      </span>
+      <span class="floatnav-brand-text">
+        <span class="floatnav-name">CHOSHIDESK</span>
+        <span class="floatnav-tagline lang-ja">澄視デスク</span>
+      </span>
+    </a>
+
+    <nav class="floatnav-links" aria-label="Primary navigation">
+      
+      <a class="floatnav-link" href="/ChoshiDesk/docs/" data-nav-preview="docs">Documents</a>
+      
+      <a class="floatnav-link" href="/ChoshiDesk/download/" data-nav-preview="download">Download</a>
+      
+      <a class="floatnav-link" href="/ChoshiDesk/roadmap/" data-nav-preview="roadmap">Roadmap</a>
+      
+      <a class="floatnav-link" href="/ChoshiDesk/about/" data-nav-preview="about">About</a>
+      
+
+      <div class="floatnav-more">
+        <button class="floatnav-link floatnav-more-toggle" type="button"
+                aria-expanded="false" aria-controls="floatnavMenu" data-floatnav-more>
+          More
+          <svg class="icon" aria-hidden="true"><use href="#icon-chevron-down"/></svg>
+        </button>
+        <div class="floatnav-menu" id="floatnavMenu" role="group" aria-label="More destinations">
+          
+          <div class="floatnav-menu-group">
+            <div class="floatnav-menu-title">
+              <svg class="icon" aria-hidden="true"><use href="#icon-layers"/></svg>
+              Product
+              <svg class="icon floatnav-menu-chevron" aria-hidden="true"><use href="#icon-chevron-right"/></svg>
+            </div>
+            <div class="floatnav-menu-tree">
+              <div class="floatnav-menu-tree-inner">
+                
+                
+                
+                
+                
+                
+                
+                
+                <a class="floatnav-menu-item" href="/ChoshiDesk/install/">
+                  <svg class="icon" aria-hidden="true"><use href="#icon-monitor"/></svg>
+                  <span>Install</span>
+                  
+                </a>
+                
+                
+              </div>
+            </div>
+          </div>
+          
+          <div class="floatnav-menu-group">
+            <div class="floatnav-menu-title">
+              <svg class="icon" aria-hidden="true"><use href="#icon-book"/></svg>
+              Documents
+              <svg class="icon floatnav-menu-chevron" aria-hidden="true"><use href="#icon-chevron-right"/></svg>
+            </div>
+            <div class="floatnav-menu-tree">
+              <div class="floatnav-menu-tree-inner">
+                
+                
+                
+                
+                <a class="floatnav-menu-item" href="/ChoshiDesk/faq/">
+                  <svg class="icon" aria-hidden="true"><use href="#icon-help"/></svg>
+                  <span>Q&amp;A</span>
+                  
+                </a>
+                
+                
+              </div>
+            </div>
+          </div>
+          
+          <div class="floatnav-menu-group">
+            <div class="floatnav-menu-title">
+              <svg class="icon" aria-hidden="true"><use href="#icon-users"/></svg>
+              Project
+              <svg class="icon floatnav-menu-chevron" aria-hidden="true"><use href="#icon-chevron-right"/></svg>
+            </div>
+            <div class="floatnav-menu-tree">
+              <div class="floatnav-menu-tree-inner">
+                
+                
+                
+                
+                <a class="floatnav-menu-item" href="/ChoshiDesk/credits/">
+                  <svg class="icon" aria-hidden="true"><use href="#icon-heart"/></svg>
+                  <span>Credits</span>
+                  
+                </a>
+                
+                
+                
+                <a class="floatnav-menu-item" href="/ChoshiDesk/license/">
+                  <svg class="icon" aria-hidden="true"><use href="#icon-scale"/></svg>
+                  <span>License</span>
+                  
+                </a>
+                
+                
+                
+                <a class="floatnav-menu-item" href="/ChoshiDesk/privacy/">
+                  <svg class="icon" aria-hidden="true"><use href="#icon-lock"/></svg>
+                  <span>Privacy</span>
+                  
+                </a>
+                
+                
+              </div>
+            </div>
+          </div>
+          
+        </div>
+      </div>
+    </nav>
+
+    <div class="floatnav-actions">
+      <button class="btn-icon" type="button" data-open-search
+              data-tooltip="Search" aria-label="Open search">
+        <svg class="icon" aria-hidden="true"><use href="#icon-search"/></svg>
+      </button>
+      <button class="btn-icon" type="button" data-open-theme
+              data-tooltip="Appearance" aria-label="Open appearance settings">
+        <svg class="icon" aria-hidden="true"><use href="#icon-palette"/></svg>
+      </button>
+      <a class="btn-icon" href="https://github.com/ValiantZippu/ChoshiDesk" target="_blank" rel="noopener"
+         data-tooltip="GitHub" aria-label="ChoshiDesk on GitHub">
+        <svg class="icon icon-solid" aria-hidden="true"><use href="#icon-github"/></svg>
+      </a>
+      <a class="btn btn-primary btn-sm floatnav-cta" href="/ChoshiDesk/download/">
+        <svg class="icon" aria-hidden="true"><use href="#icon-download"/></svg>
+        <span>Download</span>
+      </a>
+    </div>
+    <div class="floatnav-progress" data-floatnav-progress aria-hidden="true"><span></span></div>
+  </div>
+</header>
+
+  <div class="app-window">
+    <div class="content-panel">
+      <main class="content-main is-fullwidth" id="mainContent" tabindex="-1">
+        
+<div class="docs-layout">
+  <aside class="docs-sidebar" aria-label="Documents">
+    <div class="docs-sidebar-head">
+      <span class="docs-sidebar-title">Documents</span>
+      <a class="docs-sidebar-home" href="/ChoshiDesk/" data-tooltip="Back to home">
+        <svg class="icon" aria-hidden="true"><use href="#icon-arrow-left"/></svg>
+      </a>
+    </div>
+
+    
+
+<nav class="docs-tree" aria-label="Documents categories">
+  <button class="docs-tree-search" type="button" data-docs-search
+          aria-label="Search documents">
+    <svg class="icon" aria-hidden="true"><use href="#icon-search"/></svg>
+    <span>Search documents…</span>
+    <kbd>Ctrl K</kbd>
+  </button>
+  
+  
+  <details class="docs-branch is-open" open data-docs-branch>
+    <summary class="docs-branch-head">
+      <a class="docs-branch-link is-active"
+         href="/ChoshiDesk/docs/" data-docs-branch-home
+         aria-label="Open Documentation home">
+        <svg class="icon" aria-hidden="true"><use href="#icon-book"/></svg>
+        <span class="docs-branch-name">Documentation</span>
+      </a>
+      <button class="docs-branch-toggle" type="button" data-docs-branch-toggle
+              aria-label="Collapse Documentation"
+              aria-expanded="true">
+        <svg class="icon docs-branch-chevron" aria-hidden="true"><use href="#icon-chevron-right"/></svg>
+      </button>
+    </summary>
+    <div class="docs-branch-body">
+      <div class="docs-branch-body-inner">
+      
+        
+        
+        
+        
+        
+        
+        <a class="docs-link docs-link-sub is-active"
+           href="/ChoshiDesk/docs/start/"
+           title="What ChoshiDesk is, what you need, and the first link between PC and tablet.">
+          <span>Start Here</span>
+          <span class="docs-count">3</span>
+        </a>
+        
+        <div class="docs-page-children">
+          
+          <a class="docs-link docs-link-child" href="/ChoshiDesk/docs/start/what-is-choshidesk/#the-pieces"><span>The pieces</span></a>
+          
+          <a class="docs-link docs-link-child" href="/ChoshiDesk/docs/start/what-is-choshidesk/#the-link-in-one-sentence"><span>The link in one sentence</span></a>
+          
+          <a class="docs-link docs-link-child" href="/ChoshiDesk/docs/start/what-is-choshidesk/#what-it-deliberately-does-not-do"><span>What it deliberately does not do</span></a>
+          
+          <a class="docs-link docs-link-child" href="/ChoshiDesk/docs/start/what-is-choshidesk/#current-state"><span>Current state</span></a>
+          
+        </div>
+        
+        
+        
+        
+        
+        
+        
+        <a class="docs-link docs-link-sub"
+           href="/ChoshiDesk/docs/link/"
+           title="The adb transport, its two lanes, how the cable&#39;s real speed is measured, and what to do when the link drops.">
+          <span>The Link</span>
+          <span class="docs-count">4</span>
+        </a>
+        
+        
+        
+        
+        
+        
+        
+        <a class="docs-link docs-link-sub"
+           href="/ChoshiDesk/docs/display/"
+           title="The virtual monitor, its EDID, resolution and refresh behaviour.">
+          <span>The Display</span>
+          <span class="docs-count">3</span>
+        </a>
+        
+        
+        
+        
+        
+        
+        
+        <a class="docs-link docs-link-sub"
+           href="/ChoshiDesk/docs/ink/"
+           title="Synthetic pen and touch devices, pressure and tilt mapping, and HID passthrough.">
+          <span>Pen &amp; Touch</span>
+          <span class="docs-count">2</span>
+        </a>
+        
+        
+        
+        
+        
+        
+        
+        <a class="docs-link docs-link-sub"
+           href="/ChoshiDesk/docs/build/"
+           title="Toolchain, Windows and Android builds, and what the packaging step produces.">
+          <span>Building</span>
+          <span class="docs-count">2</span>
+        </a>
+        
+        
+        
+        
+        
+        
+        
+        <a class="docs-link docs-link-sub"
+           href="/ChoshiDesk/docs/reference/"
+           title="Configuration keys, the FFI surface, and the vocabulary used across these pages.">
+          <span>Reference</span>
+          <span class="docs-count">2</span>
+        </a>
+        
+        
+        
+      
+      </div>
+    </div>
+  </details>
+  
+  
+  <details class="docs-branch"  data-docs-branch>
+    <summary class="docs-branch-head">
+      <a class="docs-branch-link"
+         href="/ChoshiDesk/faq/" data-docs-branch-home
+         aria-label="Open Q&amp;A home">
+        <svg class="icon" aria-hidden="true"><use href="#icon-help"/></svg>
+        <span class="docs-branch-name">Q&amp;A</span>
+      </a>
+      <button class="docs-branch-toggle" type="button" data-docs-branch-toggle
+              aria-label="Expand Q&amp;A"
+              aria-expanded="false">
+        <svg class="icon docs-branch-chevron" aria-hidden="true"><use href="#icon-chevron-right"/></svg>
+      </button>
+    </summary>
+    <div class="docs-branch-body">
+      <div class="docs-branch-body-inner">
+      
+        
+          
+          <a class="docs-link docs-link-sub" href="/ChoshiDesk/faq/#category-1">
+            <span>The cable</span>
+            <span class="docs-count">2</span>
+          </a>
+          
+          <a class="docs-link docs-link-sub" href="/ChoshiDesk/faq/#category-2">
+            <span>The display</span>
+            <span class="docs-count">2</span>
+          </a>
+          
+          <a class="docs-link docs-link-sub" href="/ChoshiDesk/faq/#category-3">
+            <span>Getting started</span>
+            <span class="docs-count">2</span>
+          </a>
+          
+          <a class="docs-link docs-link-sub" href="/ChoshiDesk/faq/#category-4">
+            <span>The pen</span>
+            <span class="docs-count">1</span>
+          </a>
+          
+          <a class="docs-link docs-link-sub" href="/ChoshiDesk/faq/#category-5">
+            <span>Privacy</span>
+            <span class="docs-count">1</span>
+          </a>
+          
+        
+      
+      </div>
+    </div>
+  </details>
+  
+  
+  <details class="docs-branch"  data-docs-branch>
+    <summary class="docs-branch-head">
+      <a class="docs-branch-link"
+         href="/ChoshiDesk/about/" data-docs-branch-home
+         aria-label="Open Project home">
+        <svg class="icon" aria-hidden="true"><use href="#icon-users"/></svg>
+        <span class="docs-branch-name">Project</span>
+      </a>
+      <button class="docs-branch-toggle" type="button" data-docs-branch-toggle
+              aria-label="Expand Project"
+              aria-expanded="false">
+        <svg class="icon docs-branch-chevron" aria-hidden="true"><use href="#icon-chevron-right"/></svg>
+      </button>
+    </summary>
+    <div class="docs-branch-body">
+      <div class="docs-branch-body-inner">
+      
+        
+        
+        <a class="docs-link docs-link-sub"
+           href="/ChoshiDesk/about/">
+          <svg class="icon" aria-hidden="true"><use href="#icon-users"/></svg>
+          <span>About</span>
+        </a>
+        
+        
+        <a class="docs-link docs-link-sub"
+           href="/ChoshiDesk/credits/">
+          <svg class="icon" aria-hidden="true"><use href="#icon-heart"/></svg>
+          <span>Credits</span>
+        </a>
+        
+        
+        <a class="docs-link docs-link-sub"
+           href="/ChoshiDesk/license/">
+          <svg class="icon" aria-hidden="true"><use href="#icon-scale"/></svg>
+          <span>License</span>
+        </a>
+        
+        
+        <a class="docs-link docs-link-sub"
+           href="/ChoshiDesk/privacy/">
+          <svg class="icon" aria-hidden="true"><use href="#icon-lock"/></svg>
+          <span>Privacy</span>
+        </a>
+        
+      
+      </div>
+    </div>
+  </details>
+  
+</nav>
+
+    <div class="docs-sidebar-footer">
+      <a class="docs-link" href="https://github.com/ValiantZippu/ChoshiDesk/tree/develop/website/content/docs" target="_blank" rel="noopener">
+        <svg class="icon" aria-hidden="true"><use href="#icon-github"/></svg>
+        <span>Source repository</span>
+      </a>
+    </div>
+  </aside>
+
+  <article class="docs-article prose">
+    
+    <nav aria-label="Breadcrumb">
+      <ol class="breadcrumbs">
+        
+        <li>
+          
+          <a href="/ChoshiDesk/docs/">Documentation</a>
+          
+          <span class="breadcrumb-sep" aria-hidden="true">/</span>
+        </li>
+        
+        <li>
+          
+          <a href="/ChoshiDesk/docs/start/">Start Here</a>
+          
+          <span class="breadcrumb-sep" aria-hidden="true">/</span>
+        </li>
+        
+        <li>
+          
+          <span class="current">What ChoshiDesk is</span>
+          
+          
+        </li>
+        
+      </ol>
+    </nav>
+    
+
+    
+    <header class="docs-article-header">
+      <h1>What ChoshiDesk is</h1>
+      
+      <p class="docs-article-lead">A wired second screen for Windows, built on a tablet you already own.</p>
+      
+      
+      <a class="prose-edit-link" href="https://github.com/ValiantZippu/ChoshiDesk/blob/develop/content/docs/start/what-is-choshidesk.md" target="_blank" rel="noopener">
+        <svg class="icon" aria-hidden="true"><use href="#icon-edit"/></svg>
+        Edit this page on GitHub
+      </a>
+      
+    </header>
+    
+
+    <p>ChoshiDesk turns an Android tablet into a second display for a Windows PC. The tablet is not mirrored, not streamed through a browser tab, and not reached over the network: it is a monitor with its own resolution, refresh rate and DPI, connected by one USB-C cable.</p>
+<p>Two things make it more than a spare screen:</p>
+<ol>
+<li><strong>It is a real monitor.</strong> Windows enumerates it, lets you drag windows onto it, and reports its DPI so text is the right size.</li>
+<li><strong>It is a real pen surface.</strong> The tablet's stylus arrives in Windows as a pen with pressure, tilt, barrel and eraser — not as a mouse.</li>
+</ol>
+<h2 id="the-pieces">The pieces</h2>
+<table>
+<thead>
+<tr>
+<th>Piece</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Windows client</td>
+<td>Owns the virtual monitor, the encoder, the pen injection and the link</td>
+</tr>
+<tr>
+<td>Android app</td>
+<td>Decodes the stream, draws it, and reports touch and stylus samples</td>
+</tr>
+<tr>
+<td><code>choshi-core</code></td>
+<td>Link inspection, the adb transport, the dual-lane sockets and the stylus injection</td>
+</tr>
+<tr>
+<td>Virtual display driver</td>
+<td>An IddCx driver that makes Windows believe a panel is attached</td>
+</tr>
+</tbody>
+</table>
+<h2 id="the-link-in-one-sentence">The link in one sentence</h2>
+<p>ChoshiDesk uses the Android Debug Bridge that already ships with Android: the host opens two forwarded TCP ports, one for pixels and audio, one for input, and keeps them alive with a device watcher.</p>
+<p>There is no rendezvous server, no account and no relay. With the cable plugged in, the link works with every network interface turned off.</p>
+<h2 id="what-it-deliberately-does-not-do">What it deliberately does not do</h2>
+<ul>
+<li>It does not reach a remote machine over the internet. The upstream client does that; this fork is for the desk.</li>
+<li>It does not mirror the primary display. The tablet is a second monitor.</li>
+<li>It does not require root, a custom ROM, or a vendor daemon on the tablet.</li>
+</ul>
+<h2 id="current-state">Current state</h2>
+<p>Phases 1 to 4 are in the tree: USB link inspection, the adb transport with its two forwards, the 20-byte input lane with its 50 ms telemetry ACK, the hardware-ID display lock, synthetic pen and touch injection, hub keyboard and mouse passthrough, the hardware-decoded Android surface with its GLES sharpening shader, and the four-palette suite interface. Phase 2 still lacks the virtual audio endpoint, and Phase 5 covers packaging and first-run work. See the <a href="/ChoshiDesk/roadmap/">roadmap</a> for what is shipped and what is next.</p>
+
+    
+    <nav class="pagination" aria-label="Pagination">
+      
+      <a class="pagination-link" href="/ChoshiDesk/docs/start/requirements/">
+        <span class="pagination-label">Previous</span>
+        <span class="pagination-title">Requirements</span>
+      </a>
+      
+      
+    </nav>
+    
+  </article>
+</div>
+
+      </main>
+    </div>
+
+    
+    
+<footer class="content-footer site-footer-horizon">
+  <div class="footer-veil" aria-hidden="true"></div>
+
+  <div class="footer-grid">
+    <div class="footer-brand">
+      <a class="nav-brand" href="/ChoshiDesk/" style="padding: 0; margin-bottom: var(--space-4)">
+        <span class="brand-ink footer-brand-mark" aria-hidden="true"></span>
+        <span class="nav-brand-text">
+          <span class="nav-brand-name">CHOSHIDESK</span>
+          <span class="nav-brand-tagline"><span class="lang-ja">澄視デスク</span> — Your tablet, wired to your desk.</span>
+        </span>
+      </a>
+      <p>A wired second screen for Windows. An Android tablet becomes a real
+         monitor with pen pressure, tilt and ten-point touch — offline, account-free
+         and built entirely from the cable.</p>
+      <div class="footer-social" aria-label="Community">
+        <a class="footer-social-github" href="https://github.com/ValiantZippu/ChoshiDesk" target="_blank" rel="noopener" data-tooltip="Source, issues, releases">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-github"/></svg>
+          <span>GitHub</span>
+        </a>
+        <a class="footer-social-changelog" href="/ChoshiDesk/roadmap/" data-tooltip="What is shipped and what is next">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-milestone"/></svg>
+          <span>Roadmap</span>
+        </a>
+        <a class="footer-social-download" href="/ChoshiDesk/download/" data-tooltip="Get the app">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-download"/></svg>
+          <span>Download</span>
+        </a>
+      </div>
+      <p>
+        <span class="badge badge-accent">v0.1.0</span>
+        <span class="badge badge-muted">AGPL-3.0</span>
+      </p>
+    </div>
+
+    
+    <div class="footer-column">
+      <h4>Product</h4>
+      <ul>
+        
+        <li>
+          
+          <a href="/ChoshiDesk/">Features</a>
+          
+        </li>
+        
+        <li>
+          
+          <a href="/ChoshiDesk/roadmap/">Roadmap</a>
+          
+        </li>
+        
+        <li>
+          
+          <a href="/ChoshiDesk/download/">Download</a>
+          
+        </li>
+        
+        <li>
+          
+          <a href="/ChoshiDesk/install/">Install</a>
+          
+        </li>
+        
+      </ul>
+    </div>
+    
+    <div class="footer-column">
+      <h4>Documents</h4>
+      <ul>
+        
+        <li>
+          
+          <a href="/ChoshiDesk/docs/">Documentation</a>
+          
+        </li>
+        
+        <li>
+          
+          <a href="/ChoshiDesk/faq/">Q&amp;A</a>
+          
+        </li>
+        
+      </ul>
+    </div>
+    
+    <div class="footer-column">
+      <h4>Project</h4>
+      <ul>
+        
+        <li>
+          
+          <a href="/ChoshiDesk/about/">About</a>
+          
+        </li>
+        
+        <li>
+          
+          <a href="/ChoshiDesk/credits/">Credits</a>
+          
+        </li>
+        
+        <li>
+          
+          <a href="/ChoshiDesk/license/">License</a>
+          
+        </li>
+        
+        <li>
+          
+          <a href="/ChoshiDesk/privacy/">Privacy</a>
+          
+        </li>
+        
+      </ul>
+    </div>
+    
+    <div class="footer-column">
+      <h4>Community</h4>
+      <ul>
+        
+        <li>
+          
+          <a href="https://github.com/ValiantZippu/ChoshiDesk" target="_blank" rel="noopener">
+            <svg class="icon" aria-hidden="true"><use href="#icon-external"/></svg>GitHub
+          </a>
+          
+        </li>
+        
+        <li>
+          
+          <a href="https://github.com/ValiantZippu/ChoshiDesk/releases" target="_blank" rel="noopener">
+            <svg class="icon" aria-hidden="true"><use href="#icon-external"/></svg>Releases
+          </a>
+          
+        </li>
+        
+        <li>
+          
+          <a href="https://github.com/ValiantZippu/ChoshiDesk/issues" target="_blank" rel="noopener">
+            <svg class="icon" aria-hidden="true"><use href="#icon-external"/></svg>Issues
+          </a>
+          
+        </li>
+        
+      </ul>
+    </div>
+    
+  </div>
+
+  <div class="footer-bottom">
+    <span>&copy; <span data-year>2026</span> ChoshiDesk contributors</span>
+    <span class="lang-ja">澄視デスク</span>
+    <span>Built with Rust &amp; Flutter</span>
+    <span style="margin-left: auto">The website is an extension of the application.</span>
+  </div>
+</footer>
+  </div>
+
+  
+
+<dialog id="themeDialog" data-dialog aria-labelledby="themeDialogTitle">
+  <div class="dialog-header">
+    <div>
+      <h2 id="themeDialogTitle">Appearance</h2>
+      <p>Shape the site to your eyes — saved on this device.</p>
+    </div>
+    <button class="btn-icon dialog-close" type="button" data-close-dialog aria-label="Close">
+      <svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg>
+    </button>
+  </div>
+
+  <div class="dialog-body">
+
+    <div class="dialog-section">
+      <div class="dialog-section-head">
+        <span class="dialog-section-title">Base mode</span>
+        <span class="dialog-section-value" data-theme-mode-label>System</span>
+      </div>
+      <div class="theme-swatch-grid">
+        
+        <button class="theme-swatch" type="button" data-theme-base="oled"
+                style="--preview-bg: #000000; --preview-surface: #0A0A0A; --preview-border: #262626; --preview-accent: #E0E0E0">
+          <span class="theme-swatch-preview" aria-hidden="true">
+            <span class="theme-swatch-chrome"></span>
+            <span class="theme-swatch-block theme-swatch-block-hero"></span>
+            <span class="theme-swatch-row">
+              <span class="theme-swatch-block" style="flex: 2"></span>
+              <span class="theme-swatch-block" style="flex: 1"></span>
+            </span>
+          </span>
+          <span class="theme-swatch-meta">
+            <span class="theme-swatch-name">Black</span>
+            
+            <span class="theme-swatch-sub">AMOLED - signature</span>
+            
+          </span>
+        </button>
+        
+        <button class="theme-swatch" type="button" data-theme-base="dark"
+                style="--preview-bg: #141414; --preview-surface: #1E1E1E; --preview-border: #333333; --preview-accent: #E0E0E0">
+          <span class="theme-swatch-preview" aria-hidden="true">
+            <span class="theme-swatch-chrome"></span>
+            <span class="theme-swatch-block theme-swatch-block-hero"></span>
+            <span class="theme-swatch-row">
+              <span class="theme-swatch-block" style="flex: 2"></span>
+              <span class="theme-swatch-block" style="flex: 1"></span>
+            </span>
+          </span>
+          <span class="theme-swatch-meta">
+            <span class="theme-swatch-name">Gray</span>
+            
+          </span>
+        </button>
+        
+        <button class="theme-swatch" type="button" data-theme-base="light"
+                style="--preview-bg: #F5F5F5; --preview-surface: #FFFFFF; --preview-border: #DCDCDC; --preview-accent: #E0E0E0">
+          <span class="theme-swatch-preview" aria-hidden="true">
+            <span class="theme-swatch-chrome"></span>
+            <span class="theme-swatch-block theme-swatch-block-hero"></span>
+            <span class="theme-swatch-row">
+              <span class="theme-swatch-block" style="flex: 2"></span>
+              <span class="theme-swatch-block" style="flex: 1"></span>
+            </span>
+          </span>
+          <span class="theme-swatch-meta">
+            <span class="theme-swatch-name">Light</span>
+            
+          </span>
+        </button>
+        
+        <button class="theme-swatch" type="button" data-theme-base="sepia"
+                style="--preview-bg: #F4ECD8; --preview-surface: #E9DEC4; --preview-border: #CDBE9F; --preview-accent: #E0E0E0">
+          <span class="theme-swatch-preview" aria-hidden="true">
+            <span class="theme-swatch-chrome"></span>
+            <span class="theme-swatch-block theme-swatch-block-hero"></span>
+            <span class="theme-swatch-row">
+              <span class="theme-swatch-block" style="flex: 2"></span>
+              <span class="theme-swatch-block" style="flex: 1"></span>
+            </span>
+          </span>
+          <span class="theme-swatch-meta">
+            <span class="theme-swatch-name">Sepia</span>
+            
+            <span class="theme-swatch-sub">Paper</span>
+            
+          </span>
+        </button>
+        
+      </div>
+    </div>
+
+    <div class="dialog-section">
+      <div class="dialog-section-head">
+        <span class="dialog-section-title">Display</span>
+      </div>
+      <p class="dialog-section-desc">
+        Panels, bars and dialogs are softly translucent — the page glows through
+        them at all times. No toggles needed.
+      </p>
+    </div>
+
+    <div class="dialog-section">
+      <div class="dialog-section-head">
+        <span class="dialog-section-title">Topbar position</span>
+        <span class="dialog-section-value" data-topbar-pos-label>Top</span>
+      </div>
+      <div class="topbar-pos-grid" role="group" aria-label="Topbar position">
+        <button class="topbar-pos-btn" type="button" data-topbar-pos="top" aria-pressed="true">
+          <svg viewBox="0 0 40 28" aria-hidden="true"><rect x="6" y="3" width="28" height="6" rx="3"/></svg>
+          <span>Top</span>
+        </button>
+        <button class="topbar-pos-btn" type="button" data-topbar-pos="left" aria-pressed="false">
+          <svg viewBox="0 0 40 28" aria-hidden="true"><rect x="3" y="3" width="8" height="22" rx="3"/></svg>
+          <span>Left</span>
+        </button>
+        <button class="topbar-pos-btn" type="button" data-topbar-pos="right" aria-pressed="false">
+          <svg viewBox="0 0 40 28" aria-hidden="true"><rect x="29" y="3" width="8" height="22" rx="3"/></svg>
+          <span>Right</span>
+        </button>
+        <button class="topbar-pos-btn" type="button" data-topbar-pos="bottom" aria-pressed="false">
+          <svg viewBox="0 0 40 28" aria-hidden="true"><rect x="6" y="19" width="28" height="6" rx="3"/></svg>
+          <span>Bottom</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="dialog-section dialog-section-danger">
+      <button class="btn btn-ghost btn-sm" type="button" data-theme-reset>
+        <svg class="icon" aria-hidden="true"><use href="#icon-sync"/></svg>
+        Reset to defaults
+      </button>
+    </div>
+
+  </div>
+
+  <div class="dialog-actions">
+    <span class="dialog-actions-hint">Changes apply instantly</span>
+    <button class="btn btn-primary" type="button" data-close-dialog>Done</button>
+  </div>
+</dialog>
+
+<dialog id="commandPalette" class="palette" data-dialog aria-label="Search">
+  <div class="palette-input">
+    <svg class="icon" aria-hidden="true"><use href="#icon-search"/></svg>
+    <input type="search" placeholder="Search pages, documentation, wiki, guides…"
+           autocomplete="off" spellcheck="false" aria-label="Search the website" />
+    <button class="palette-scope-chip" type="button" hidden title="Click to clear the scope and search everything">
+      <svg class="icon" aria-hidden="true"><use href="#icon-filter"/></svg>
+      <span></span>
+    </button>
+    <kbd>Esc</kbd>
+  </div>
+  
+  <div class="palette-main-wrap">
+    <aside class="palette-hand palette-hand-left" data-hand-left aria-label="Search history"></aside>
+    <span class="palette-hand-node" aria-hidden="true"></span>
+    <div class="palette-body">
+      <div class="palette-body-inner">
+        <div class="palette-results" role="listbox" aria-label="Search results"></div>
+        <div class="palette-empty" hidden>No results found. Try a different search.</div>
+      </div>
+    </div>
+    <span class="palette-hand-node" aria-hidden="true"></span>
+    <aside class="palette-hand palette-hand-right" data-hand-right aria-label="Saved searches"></aside>
+  </div>
+  <div class="palette-footer">
+    <span class="flex gap-1 items-center"><kbd>&uarr;</kbd><kbd>&darr;</kbd> navigate</span>
+    <span class="flex gap-1 items-center"><kbd>Enter</kbd> open</span>
+    <span class="flex gap-1 items-center"><kbd>Esc</kbd> close</span>
+  </div>
+</dialog>
+
+  
+  <div class="page-wipe" aria-hidden="true"><span class="page-wipe-mark lang-ja">澄</span></div>
+  <div class="page-progress" aria-hidden="true"></div>
+
+  <script type="module" src="/ChoshiDesk/assets/scripts/main.js?v=1796410886"></script>
+  <script type="module" src="/ChoshiDesk/assets/scripts/theme.js?v=1796410886"></script>
+  <script type="module" src="/ChoshiDesk/assets/scripts/components.js?v=1796410886"></script>
+  <script type="module" src="/ChoshiDesk/assets/scripts/search.js?v=1796410886"></script>
+  <script type="module" src="/ChoshiDesk/assets/scripts/persistence.js?v=1796410886"></script>
+  <script type="module" src="/ChoshiDesk/assets/scripts/utils.js?v=1796410886"></script>
+  <script type="module" src="/ChoshiDesk/assets/scripts/dotrail.js?v=1796410886"></script>
+  
+
+</body>
+</html>

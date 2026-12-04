@@ -1,0 +1,33 @@
+/* Search typography: mono query, soft excerpt reveal — the palette is
+   the site's control surface, so it reads like the site: squared,
+   quiet, focused. */
+.palette-input input {
+  font-family: var(--font-mono);
+  letter-spacing: -0.01em;
+}
+.palette-input input::placeholder {
+  color: var(--text-muted);
+  opacity: 0.75;
+}
+.palette-result {
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+}
+.palette-result[aria-selected="true"] {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+/* Highlighted query fragments inside titles. */
+.palette-result-title mark {
+  background: none;
+  color: var(--accent);
+  font-weight: 700;
+}
+/* Footer hint bar: kbd caps. */
+.palette-footer kbd {
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}

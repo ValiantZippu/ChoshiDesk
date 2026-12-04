@@ -1,0 +1,66 @@
+{# Faded horizon footer — no footer has ever done this:
+   the page dissolves INTO the footer through a gradient veil, a giant
+   fading 書 watermark sinks below the horizon, links carry icon bullets
+   and a magnetic sweep, and the bottom bar is a single quiet line. #}
+<footer class="content-footer site-footer-horizon">
+  <div class="footer-veil" aria-hidden="true"></div>
+
+  <div class="footer-grid">
+    <div class="footer-brand">
+      <a class="nav-brand" href="{{ basePath }}" style="padding: 0; margin-bottom: var(--space-4)">
+        <span class="brand-ink footer-brand-mark" aria-hidden="true"></span>
+        <span class="nav-brand-text">
+          <span class="nav-brand-name">CHOSHIDESK</span>
+          <span class="nav-brand-tagline"><span class="lang-ja">澄視デスク</span> — Your tablet, wired to your desk.</span>
+        </span>
+      </a>
+      <p>A wired second screen for Windows. An Android tablet becomes a real
+         monitor with pen pressure, tilt and ten-point touch — offline, account-free
+         and built entirely from the cable.</p>
+      <div class="footer-social" aria-label="Community">
+        <a class="footer-social-github" href="https://github.com/ValiantZippu/ChoshiDesk" target="_blank" rel="noopener" data-tooltip="Source, issues, releases">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-github"/></svg>
+          <span>GitHub</span>
+        </a>
+        <a class="footer-social-changelog" href="{{ basePath }}roadmap/" data-tooltip="What is shipped and what is next">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-milestone"/></svg>
+          <span>Roadmap</span>
+        </a>
+        <a class="footer-social-download" href="{{ basePath }}download/" data-tooltip="Get the app">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-download"/></svg>
+          <span>Download</span>
+        </a>
+      </div>
+      <p>
+        <span class="badge badge-accent">v{{ site.version }}</span>
+        <span class="badge badge-muted">AGPL-3.0</span>
+      </p>
+    </div>
+
+    {% for group in footer_columns %}
+    <div class="footer-column">
+      <h4>{{ group.title }}</h4>
+      <ul>
+        {% for item in group['items'] %}
+        <li>
+          {% if item.external %}
+          <a href="{{ item.url }}" target="_blank" rel="noopener">
+            <svg class="icon" aria-hidden="true"><use href="#icon-external"/></svg>{{ item.title }}
+          </a>
+          {% else %}
+          <a href="{{ basePath }}{{ item.url.lstrip('/') }}">{{ item.title }}</a>
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endfor %}
+  </div>
+
+  <div class="footer-bottom">
+    <span>&copy; <span data-year>{{ year }}</span> ChoshiDesk contributors</span>
+    <span class="lang-ja">澄視デスク</span>
+    <span>Built with Rust &amp; Flutter</span>
+    <span style="margin-left: auto">The website is an extension of the application.</span>
+  </div>
+</footer>

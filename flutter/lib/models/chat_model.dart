@@ -168,10 +168,8 @@ class ChatModel with ChangeNotifier {
     }
     // mobile check navigationBar
     final bar = navigationBarKey.currentWidget;
-    if (bar != null) {
-      if ((bar as BottomNavigationBar).currentIndex == 1) {
-        return;
-      }
+    if (bar is ChoshiMobileRail && bar.currentIndex == 1) {
+      return;
     }
 
     final overlayState = _blockableOverlayState.state;

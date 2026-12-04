@@ -1,0 +1,258 @@
+[
+{
+"type": "doc",
+"title": "The first link",
+"url": "/ChoshiDesk/docs/start/first-link/",
+"section": "Start Here",
+"excerpt": "A walkthrough from a cold tablet to a forwarded link, with the state names the client reports.",
+"icon": "file"
+},
+{
+"type": "doc",
+"title": "Requirements",
+"url": "/ChoshiDesk/docs/start/requirements/",
+"section": "Start Here",
+"excerpt": "The Windows build, the Android build, the cable, and the one setting you must change on the tablet.",
+"icon": "file"
+},
+{
+"type": "doc",
+"title": "What ChoshiDesk is",
+"url": "/ChoshiDesk/docs/start/what-is-choshidesk/",
+"section": "Start Here",
+"excerpt": "A wired second screen for Windows, built on a tablet you already own.",
+"icon": "file"
+},
+{
+"type": "doc",
+"title": "Two lanes",
+"url": "/ChoshiDesk/docs/link/lanes/",
+"section": "The Link",
+"excerpt": "The bulk lane carries pixels and audio; the express lane carries input. Here is why they never share a socket.",
+"icon": "file"
+},
+{
+"type": "doc",
+"title": "The transport",
+"url": "/ChoshiDesk/docs/link/transport/",
+"section": "The Link",
+"excerpt": "Why ChoshiDesk uses adb instead of a custom daemon, and what the host actually opens.",
+"icon": "file"
+},
+{
+"type": "doc",
+"title": "Troubleshooting the link",
+"url": "/ChoshiDesk/docs/link/troubleshooting/",
+"section": "The Link",
+"excerpt": "The failures you will actually hit, what each one means, and the shortest fix.",
+"icon": "file"
+},
+{
+"type": "doc",
+"title": "Link speed",
+"url": "/ChoshiDesk/docs/link/usb-speed/",
+"section": "The Link",
+"excerpt": "How ChoshiDesk reads the real negotiated USB speed instead of guessing from a port number.",
+"icon": "file"
+},
+{
+"type": "doc",
+"title": "EDID and modes",
+"url": "/ChoshiDesk/docs/display/edid-and-modes/",
+"section": "The Display",
+"excerpt": "What the virtual monitor advertises, why 16:10 is the default, and how the mode list is chosen.",
+"icon": "file"
+},
+{
+"type": "doc",
+"title": "Android GPU sharpening",
+"url": "/ChoshiDesk/docs/display/shader/",
+"section": "The Display",
+"excerpt": "How the tablet applies CAS, OLED contrast, black floor, gamma and saturation to the decoded frame.",
+"icon": "file"
+},
+{
+"type": "doc",
+"title": "The virtual display",
+"url": "/ChoshiDesk/docs/display/virtual-display/",
+"section": "The Display",
+"excerpt": "How the IddCx driver makes the tablet a monitor Windows can drag windows onto.",
+"icon": "file"
+},
+{
+"type": "doc",
+"title": "HID passthrough",
+"url": "/ChoshiDesk/docs/ink/hid-passthrough/",
+"section": "Pen & Touch",
+"excerpt": "When an application insists on a raw HID device, samples are forwarded with SendInput instead of the synthetic pointer path.",
+"icon": "file"
+},
+{
+"type": "doc",
+"title": "Pen and touch",
+"url": "/ChoshiDesk/docs/ink/pen-and-touch/",
+"section": "Pen & Touch",
+"excerpt": "How stylus samples become a Windows pen with 4096 pressure levels, tilt, barrel and eraser.",
+"icon": "file"
+},
+{
+"type": "doc",
+"title": "Building for Android",
+"url": "/ChoshiDesk/docs/build/android-build/",
+"section": "Building",
+"excerpt": "Gradle, the two ABIs, and the one JNI rule a custom client must not break.",
+"icon": "file"
+},
+{
+"type": "doc",
+"title": "Building on Windows",
+"url": "/ChoshiDesk/docs/build/windows-build/",
+"section": "Building",
+"excerpt": "Toolchain, features and the commands that produce the Windows client.",
+"icon": "file"
+},
+{
+"type": "doc",
+"title": "Configuration",
+"url": "/ChoshiDesk/docs/reference/configuration/",
+"section": "Reference",
+"excerpt": "The settings the client exposes, where they live, and what the FFI surface returns.",
+"icon": "file"
+},
+{
+"type": "doc",
+"title": "Glossary",
+"url": "/ChoshiDesk/docs/reference/glossary/",
+"section": "Reference",
+"excerpt": "The words this documentation uses precisely, and what they mean here.",
+"icon": "file"
+},
+{
+"type": "faq",
+"title": "Why does the link never appear with my cable?",
+"url": "/ChoshiDesk/faq/#faq-charge-only-cable",
+"section": "The cable",
+"excerpt": "The most common cause is a charge-only cable. Those cables carry power but not the USB data pairs, so the tablet never enumerates as a device and the card stays on waiting for device.",
+"icon": "help"
+},
+{
+"type": "faq",
+"title": "Do I have to install a driver?",
+"url": "/ChoshiDesk/faq/#faq-driver-install",
+"section": "The display",
+"excerpt": "Yes, once. The virtual monitor is an IddCx driver, and Windows does not let an ordinary application create a display device.",
+"icon": "help"
+},
+{
+"type": "faq",
+"title": "Does it need an internet connection?",
+"url": "/ChoshiDesk/faq/#faq-internet-required",
+"section": "Getting started",
+"excerpt": "No. The link is a USB cable and a local adb forward. With Wi-Fi and mobile data switched off on both devices, the stream and the pen still work.",
+"icon": "help"
+},
+{
+"type": "faq",
+"title": "Does pressure and tilt really work?",
+"url": "/ChoshiDesk/faq/#faq-pressure-and-tilt",
+"section": "The pen",
+"excerpt": "Yes, when the tablet reports them. The stylus samples are injected through a synthetic PTPEN device with 4096 pressure levels, X and Y tilt, barrel button and eraser, so applications that read Windows Ink see a real pen.",
+"icon": "help"
+},
+{
+"type": "faq",
+"title": "Is the tablet a second screen or a mirror?",
+"url": "/ChoshiDesk/faq/#faq-second-screen-vs-mirror",
+"section": "The display",
+"excerpt": "A second screen. The virtual display driver enumerates a separate monitor with its own EDID, resolution, refresh rate and DPI. Windows extends the desktop onto it, and you drag windows there like any other monitor.",
+"icon": "help"
+},
+{
+"type": "faq",
+"title": "What data does the app collect?",
+"url": "/ChoshiDesk/faq/#faq-telemetry",
+"section": "Privacy",
+"excerpt": "None. There is no account system, no analytics, no crash uploader and no identifier. The link runs over the cable, and nothing in the path talks to a server.",
+"icon": "help"
+},
+{
+"type": "faq",
+"title": "Is USB 2 fast enough?",
+"url": "/ChoshiDesk/faq/#faq-usb2-enough",
+"section": "The cable",
+"excerpt": "For reading and writing, yes. The link caps around 22 Mbps on USB 2, which holds a 1920 × 1200 desktop at 60 Hz with a modest bitrate. Video playback and fast scrolling will look softer than on USB 3.",
+"icon": "help"
+},
+{
+"type": "faq",
+"title": "Which tablets work?",
+"url": "/ChoshiDesk/faq/#faq-which-tablets",
+"section": "Getting started",
+"excerpt": "Any Android 9+ tablet with a USB-C or micro-USB data port and support for USB debugging. There is no allowlist: if adb devices shows the tablet as device, ChoshiDesk can talk to it.",
+"icon": "help"
+},
+{
+"type": "page",
+"title": "About ChoshiDesk",
+"url": "/ChoshiDesk/about/",
+"section": "",
+"excerpt": "Why a tablet makes a better second screen than a spare monitor, and why the link is a cable instead of a cloud.",
+"icon": "file"
+},
+{
+"type": "page",
+"title": "Credits",
+"url": "/ChoshiDesk/credits/",
+"section": "",
+"excerpt": "The projects, fonts and specifications ChoshiDesk is built on top of.",
+"icon": "file"
+},
+{
+"type": "page",
+"title": "Download ChoshiDesk",
+"url": "/ChoshiDesk/download/",
+"section": "",
+"excerpt": "Windows and Android builds, what each archive contains, and where the source lives.",
+"icon": "file"
+},
+{
+"type": "page",
+"title": "ChoshiDesk — your tablet, wired to your desk",
+"url": "/ChoshiDesk/index.html",
+"section": "",
+"excerpt": "Turn an Android tablet into a wired second screen for Windows. One USB-C cable, native pen pressure and tilt, ten-point touch, no accounts and no cloud.",
+"icon": "file"
+},
+{
+"type": "page",
+"title": "Install ChoshiDesk",
+"url": "/ChoshiDesk/install/",
+"section": "",
+"excerpt": "From one USB-C cable to a working second screen — the Windows client, USB debugging on the tablet, and the first link.",
+"icon": "file"
+},
+{
+"type": "page",
+"title": "License",
+"url": "/ChoshiDesk/license/",
+"section": "",
+"excerpt": "ChoshiDesk is distributed under AGPL-3.0, with the upstream RustDesk notices intact.",
+"icon": "file"
+},
+{
+"type": "page",
+"title": "Privacy",
+"url": "/ChoshiDesk/privacy/",
+"section": "",
+"excerpt": "What the site collects, what the app collects, and why the answer is the same for both.",
+"icon": "file"
+},
+{
+"type": "page",
+"title": "Roadmap",
+"url": "/ChoshiDesk/roadmap/",
+"section": "",
+"excerpt": "What is shipped, what is being built, and what comes after — the phases behind ChoshiDesk.",
+"icon": "file"
+}
+]

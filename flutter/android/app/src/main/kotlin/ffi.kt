@@ -30,4 +30,6 @@ object FFI {
     external fun isServiceClipboardEnabled(): Boolean
     external fun setDocumentLogsEnabled(enabled: Boolean)
     external fun setInputServiceOpen(open: Boolean)
+    external fun setChoshiVideoSink(sink: Any?, active: Boolean)
+    external fun setChoshiVideoReady(display: Int, ready: Boolean)
 }

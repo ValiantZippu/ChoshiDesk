@@ -4029,6 +4029,8 @@ pub fn start_video_thread<F, T>(
                             }
                             MediaData::VideoQueue => {
                                 if let Some(vf) = video_queue.read().unwrap().pop() {
+                                    #[cfg(target_os = "android")]
+                                    choshi_core::tablet_lane::note_dequeued();
                                     if discard_queue.read().unwrap().clone() {
                                         continue;
                                     }
@@ -4044,6 +4046,26 @@ pub fn start_video_thread<F, T>(
                         };
                         let display = vf.display as usize;
                         let start = std::time::Instant::now();
+                        #[cfg(target_os = "android")]
+                        {
+                            let recording = {
+                                let lc = session.lc.read().unwrap();
+                                lc.record_state && lc.record_permission
+                            };
+                            if !recording
+                                && crate::platform::choshi_video::before_decode(display, &vf)
+                            {
+                                fps_calculate(
+                                    &mut skip_beginning,
+                                    &fps,
+                                    false,
+                                    start.elapsed(),
+                                    &mut count,
+                                    &mut duration,
+                                );
+                                continue;
+                            }
+                        }
                         let format = CodecFormat::from(&vf);
                         if video_handler.is_none() {
                             let mut handler = VideoHandler::new(format, display);

@@ -407,7 +407,8 @@ class ScamWarningDialogState extends State<ScamWarningDialog> {
                                 }
                               },
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.blueAccent,
+                          backgroundColor:
+                              Theme.of(context).colorScheme.primary,
                         ),
                         child: Text(
                           isButtonLocked
@@ -430,7 +431,8 @@ class ScamWarningDialogState extends State<ScamWarningDialog> {
                           Navigator.of(context).pop();
                         },
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.blueAccent,
+                          backgroundColor:
+                              Theme.of(context).colorScheme.primary,
                         ),
                         child: Text(
                           translate("Decline"),
@@ -747,9 +749,8 @@ class ConnectionManager extends StatelessWidget {
                                     gFFI.chatModel.changeCurrentKey(
                                         MessageKey(client.peerId, client.id));
                                     final bar = navigationBarKey.currentWidget;
-                                    if (bar != null) {
-                                      bar as BottomNavigationBar;
-                                      bar.onTap!(1);
+                                    if (bar is ChoshiMobileRail) {
+                                      bar.onTap(1);
                                     }
                                   },
                                   icon: unreadTopRightBuilder(

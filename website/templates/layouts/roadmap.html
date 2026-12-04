@@ -1,0 +1,185 @@
+{# Roadmap — cinematic timeline layout.
+   Receives: roadmap (structured phases from build.py), content_html (intro prose).
+   Every phase is a stop on an animated spine; cards tilt, stagger, and carry
+   status pills + progress bars. Filters let readers isolate a track. #}
+{% extends "base.html" %}
+
+{% block content %}
+<nav aria-label="Breadcrumb">
+  <ol class="breadcrumbs">
+    <li><a href="{{ basePath }}">Home</a><span class="breadcrumb-sep" aria-hidden="true">/</span></li>
+    <li><span class="current">Roadmap</span></li>
+  </ol>
+</nav>
+<div style="height: var(--space-6)"></div>
+
+<article class="prose roadmap-page">
+  <header class="reveal" style="margin-bottom: var(--space-10)">
+    <div class="roadmap-eyebrow"><span class="pulse-dot" aria-hidden="true"></span> Living document · republished on every site build</div>
+    <h1>{{ page_title }}</h1>
+    {% if page_description %}<p style="font-size: var(--text-lg); color: var(--text-secondary)">{{ page_description }}</p>{% endif %}
+    {% set doing = roadmap | selectattr('status', 'equalto', 'doing') | list %}
+    {% set done_count = roadmap | sum(attribute='progress') if false else none %}
+    <div class="roadmap-meta" style="display:flex; flex-wrap:wrap; gap:10px; margin-top: var(--space-4)">
+      <span class="badge badge-accent">{{ roadmap | length }} phases</span>
+      {% if doing %}<span class="badge badge-muted">Building now: {{ doing[0].title }}</span>{% endif %}
+      <span class="badge badge-muted">Updated {{ build_date }}</span>
+    </div>
+    <div class="roadmap-filter-row" role="group" aria-label="Filter roadmap by track">
+      <button class="chip is-active" type="button" data-roadmap-filter="all">All tracks</button>
+      <button class="chip" type="button" data-roadmap-filter="shipped">Shipped</button>
+      <button class="chip" type="button" data-roadmap-filter="building">Now building</button>
+      <button class="chip" type="button" data-roadmap-filter="next">Next</button>
+      <button class="chip" type="button" data-roadmap-filter="future">Future</button>
+    </div>
+  </header>
+
+  <div class="roadmap-intro reveal" data-reveal="blur">{{ content_html | safe }}</div>
+
+  <div class="roadmap-timeline" data-stagger-group>
+    <div class="timeline-spine" aria-hidden="true"><span class="timeline-line-fill"></span></div>
+    {% for phase in roadmap %}
+    <section class="roadmap-stop reveal" data-reveal="up" data-track="{{ phase.track }}" data-tilt>
+      <div class="roadmap-rail" aria-hidden="true">
+        <span class="roadmap-node roadmap-node-{{ phase.status }}"></span>
+      </div>
+      <div class="roadmap-card roadmap-card-{{ phase.status }}">
+        <div class="roadmap-card-top">
+          <span class="roadmap-phase-kicker">{{ phase.kicker }}</span>
+          <span class="status-pill status-{{ phase.status }}">{{ phase.status_label }}</span>
+        </div>
+        <h2>{{ phase.title }}</h2>
+        <p class="roadmap-summary">{{ phase.summary }}</p>
+        {% if phase.progress is not none %}
+        <div class="roadmap-progress" role="progressbar" aria-valuenow="{{ phase.progress }}" aria-valuemin="0" aria-valuemax="100" aria-label="{{ phase.title }} progress">
+          <div class="roadmap-progress-bar" style="width: {{ phase.progress }}%"></div>
+          <span class="roadmap-progress-label">{{ phase.progress }}% complete</span>
+        </div>
+        {% endif %}
+        {% if phase.entries %}
+        <ul class="roadmap-items">
+          {% for item in phase.entries %}
+          <li class="roadmap-item roadmap-item-{{ item.state }}">
+            <span class="roadmap-check" aria-hidden="true">{% if item.state == 'done' %}✓{% elif item.state == 'doing' %}◐{% else %}○{% endif %}</span>
+            <span>{{ item.text }}</span>
+          </li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+        {% if phase.links %}
+        <div class="roadmap-links">
+          {% for link in phase.links %}
+          {% if link.url.startswith('http') %}
+          <a class="btn btn-ghost btn-sm" href="{{ link.url }}">{{ link.title }}</a>
+          {% else %}
+          <a class="btn btn-ghost btn-sm" href="{{ basePath }}{{ link.url.lstrip('/') }}">{{ link.title }}</a>
+          {% endif %}
+          {% endfor %}
+        </div>
+        {% endif %}
+      </div>
+    </section>
+    {% endfor %}
+  </div>
+
+  <div class="prose-note reveal">
+    <svg class="icon" aria-hidden="true"><use href="#icon-milestone"/></svg>
+    <span>Priorities shift in the open. The operational source of truth is the repository — <a href="{{ site.repository }}/blob/develop/CHOSHI_DOCS.md" target="_blank" rel="noopener">CHOSHI_DOCS.md</a>, the phase notes in <a href="{{ basePath }}docs/">the documentation</a>, and <a href="{{ site.discussionsUrl }}" target="_blank" rel="noopener">Discussions</a>.</span>
+  </div>
+
+  {% if prev or next_page %}
+  <nav class="pagination" aria-label="Pagination">
+    {% if prev %}
+    <a class="pagination-link" href="{{ basePath }}{{ prev.url.lstrip('/') }}">
+      <span class="pagination-label">Previous</span>
+      <span class="pagination-title">{{ prev.title }}</span>
+    </a>
+    {% else %}<span></span>{% endif %}
+    {% if next_page %}
+    <a class="pagination-link pagination-next" href="{{ basePath }}{{ next_page.url.lstrip('/') }}">
+      <span class="pagination-label">Next</span>
+      <span class="pagination-title">{{ next_page.title }}</span>
+    </a>
+    {% endif %}
+  </nav>
+  {% endif %}
+</article>
+
+<style>
+.roadmap-eyebrow { display: flex; align-items: center; gap: 10px; font-size: var(--text-sm); letter-spacing: var(--tracking-label); text-transform: uppercase; color: var(--text-muted); margin-bottom: var(--space-4); }
+.roadmap-filter-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: var(--space-6); }
+.chip { padding: 8px 16px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: transparent; color: var(--text-secondary); font-size: var(--text-sm); cursor: pointer; transition: all 180ms cubic-bezier(0.22,1,0.36,1); }
+.chip:hover { border-color: var(--accent); color: var(--accent); transform: translateY(-1px); }
+.chip.is-active { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.roadmap-intro { margin-bottom: var(--space-10); }
+.roadmap-timeline { position: relative; display: flex; flex-direction: column; gap: var(--space-8); margin: var(--space-8) 0 var(--space-12); padding-left: 8px; }
+.timeline-spine { position: absolute; left: 19px; top: 8px; bottom: 8px; width: 2px; background: var(--border); border-radius: 2px; overflow: hidden; }
+.timeline-line-fill { display: block; width: 100%; height: 100%; background: linear-gradient(180deg, var(--accent), var(--accent-strong, var(--accent))); transform: scaleY(0.15); }
+.roadmap-stop { position: relative; display: grid; grid-template-columns: 32px 1fr; gap: var(--space-4); }
+.roadmap-stop.is-hidden { display: none; }
+.roadmap-rail { display: flex; justify-content: center; padding-top: 22px; }
+.roadmap-node { width: 14px; height: 14px; border-radius: 50%; border: 3px solid var(--surface, #0a0a0b); box-shadow: 0 0 0 2px var(--border); flex: none; }
+.roadmap-node-done { background: #4ade80; box-shadow: 0 0 0 2px #4ade80, 0 0 16px rgba(74,222,128,0.5); }
+.roadmap-node-doing { background: var(--accent); box-shadow: 0 0 0 2px var(--accent), 0 0 16px var(--accent-glow-strong); animation: glow-pulse 2.6s ease-in-out infinite; }
+.roadmap-node-next { background: var(--text-muted); }
+.roadmap-node-future { background: transparent; box-shadow: 0 0 0 2px var(--border); }
+.roadmap-card { border: 1px solid var(--border); border-radius: var(--radius-lg); padding: var(--space-6); background: var(--surface-elevated, var(--surface)); }
+.roadmap-card-doing { border-color: var(--accent); }
+.roadmap-card-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: var(--space-3); }
+.roadmap-phase-kicker { font-size: var(--text-xs); letter-spacing: var(--tracking-label); text-transform: uppercase; color: var(--text-muted); }
+.status-pill { font-size: var(--text-xs); font-weight: 600; padding: 4px 12px; border-radius: 999px; letter-spacing: 0.04em; text-transform: uppercase; }
+.status-done { background: rgba(74,222,128,0.14); color: #4ade80; border: 1px solid rgba(74,222,128,0.4); }
+.status-doing { background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent); }
+.status-next { background: rgba(96,165,250,0.12); color: #60a5fa; border: 1px solid rgba(96,165,250,0.4); }
+.status-future { background: transparent; color: var(--text-muted); border: 1px solid var(--border); }
+.roadmap-card h2 { margin: 0 0 var(--space-2); font-size: var(--text-2xl); }
+.roadmap-summary { color: var(--text-secondary); margin: 0 0 var(--space-4); }
+.roadmap-progress { margin-bottom: var(--space-4); }
+.roadmap-progress-bar { height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--accent), var(--accent-strong, var(--accent))); box-shadow: 0 0 12px var(--accent-glow); transition: width 1s cubic-bezier(0.22,1,0.36,1); }
+.roadmap-progress-label { font-size: var(--text-xs); color: var(--text-muted); }
+.roadmap-items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.roadmap-item { display: flex; gap: 10px; align-items: flex-start; color: var(--text-secondary); font-size: var(--text-base); }
+.roadmap-item-done { color: var(--text-primary); }
+.roadmap-item-doing { color: var(--text-primary); }
+.roadmap-check { flex: none; width: 20px; text-align: center; }
+.roadmap-item-done .roadmap-check { color: #4ade80; }
+.roadmap-item-doing .roadmap-check { color: var(--accent); }
+.roadmap-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: var(--space-5); }
+@media (max-width: 640px) { .roadmap-stop { grid-template-columns: 24px 1fr; } .timeline-spine { left: 14px; } }
+</style>
+
+<script>
+(function () {
+  var buttons = document.querySelectorAll("[data-roadmap-filter]");
+  var stops = document.querySelectorAll(".roadmap-stop");
+  buttons.forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      buttons.forEach(function (b) { b.classList.remove("is-active"); });
+      btn.classList.add("is-active");
+      var f = btn.dataset.roadmapFilter;
+      stops.forEach(function (stop) {
+        var show = f === "all" || stop.dataset.track === f;
+        stop.classList.toggle("is-hidden", !show);
+        if (show) {
+          stop.classList.remove("is-visible");
+          requestAnimationFrame(function () { requestAnimationFrame(function () { stop.classList.add("is-visible"); }); });
+        }
+      });
+    });
+  });
+  // Timeline fill follows scroll.
+  var fill = document.querySelector(".timeline-line-fill");
+  var timeline = document.querySelector(".roadmap-timeline");
+  function update() {
+    if (!fill || !timeline) return;
+    var rect = timeline.getBoundingClientRect();
+    var vh = window.innerHeight;
+    var progress = Math.min(1, Math.max(0.05, (vh * 0.6 - rect.top) / rect.height));
+    fill.style.transform = "scaleY(" + progress.toFixed(3) + ")";
+  }
+  window.addEventListener("scroll", update, { passive: true });
+  window.addEventListener("resize", update, { passive: true });
+  update();
+})();
+</script>
+{% endblock %}

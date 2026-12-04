@@ -1,0 +1,35 @@
+{
+  "comment": "Sections of the ChoshiDesk documentation. Each id is also the folder name under content/docs/. Order here is the order shown in the sidebar.",
+  "sections": [
+    {
+      "id": "start",
+      "title": "Start Here",
+      "description": "What ChoshiDesk is, what you need, and the first link between PC and tablet."
+    },
+    {
+      "id": "link",
+      "title": "The Link",
+      "description": "The adb transport, its two lanes, how the cable's real speed is measured, and what to do when the link drops."
+    },
+    {
+      "id": "display",
+      "title": "The Display",
+      "description": "The virtual monitor, its EDID, resolution and refresh behaviour."
+    },
+    {
+      "id": "ink",
+      "title": "Pen & Touch",
+      "description": "Synthetic pen and touch devices, pressure and tilt mapping, and HID passthrough."
+    },
+    {
+      "id": "build",
+      "title": "Building",
+      "description": "Toolchain, Windows and Android builds, and what the packaging step produces."
+    },
+    {
+      "id": "reference",
+      "title": "Reference",
+      "description": "Configuration keys, the FFI surface, and the vocabulary used across these pages."
+    }
+  ]
+}

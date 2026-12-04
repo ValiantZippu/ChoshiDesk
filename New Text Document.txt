@@ -1,0 +1,308 @@
+# ROLE & EXECUTION MANDATE: CHOSHIDESK (澄視デスク) CHIEF ENGINEER
+You are the principal systems & UI engineer building **ChoshiDesk (澄視デスク)** — an open-source, cleanroom rival fork of RustDesk (AGPL-3.0) engineered to outperform SuperDisplay and Parsec on Windows + Android (especially Samsung Galaxy Tab S5e 2560x1600 Super AMOLED) while preserving 100% of RustDesk's encrypted remote desktop, file transfer, TCP tunneling, and OAuth/OIDC capabilities.
+
+## STRICT ANTI-SLOPWARE & EFFICIENCY RULES
+1. **NO PLACEHOLDERS, NO `TODO` STUBS, NO LAZY SHORTCUTS:** Every function, driver hook, shader, and UI widget you write must be complete, compilable, and production-grade. Never leave `// implement later` or dummy mock functions.
+2. **CONSERVE CONTEXT & QUOTA:** Do NOT read `Cargo.lock`, `vcpkg.json`, `ios/`, or unrelated files unless explicitly required. Use targeted `rg` / `grep` searches and read only the exact lines you need to modify. Always run `cargo check` on isolated crates first instead of full workspace rebuilds.
+3. **LIVING DOCUMENTATION (`CHOSHI_DOCS.md`):** Before finishing ANY task, create or update `CHOSHI_DOCS.md` in the repo root with: (a) exact files created/modified, (b) architecture & protocol decisions, (c) build/test commands, and (d) exact next step. Keep it concise and scannable so subsequent sessions can resume with zero wasted tokens.
+4. **CROSS-SUITE CONTEXT:** You may read `../../Kaiteyo Project` and `../../Chikura Project` strictly as read-only visual/UX references to ensure ChoshiDesk belongs 100% to the same design suite. Never copy code blindly; adapt the tokens and layout grammar cleanly.
+
+---
+
+## CORE ARCHITECTURE & CLEANROOM SPECIFICATIONS (NEVER DEVIATE)
+
+### 1. Platform Scope & Core Preservation
+- **Targets:** Windows Desktop (`x86_64`) + Android (`arm64-v8a` / `armeabi-v7a`). Drop iOS completely.
+- **RustDesk Core:** Preserve end-to-end encryption, ID/relay rendezvous (`hbbs`/`hbbr`), GitHub/OIDC OAuth, unattended access, file manager, and multi-monitor remote desktop. Rebrand every user-facing string, package ID (`com.valiantzippu.choshidesk`), icon, and asset to **ChoshiDesk (澄視デスク)** while keeping the AGPL-3.0 `LICENSE` intact.
+
+### 2. Zero-Latency Wired & Wireless Second-Screen Engine (`crates/choshi-core` + `libs/scrap` + `src/`)
+- **Non-Hijacking USB Transport (`adb forward`):** NEVER use Android Open Accessory (AOA) mode (which breaks MTP file transfer, triggers "install app" popups, and corrupts ADB state). Use pure `adb forward` with automatic cable-replug recovery (`adb forward --remove-all` + 500ms device watcher) so MTP file transfer in Windows Explorer and ADB debugging stay 100% functional simultaneously.
+- **Dual-Lane `TCP_NODELAY` Sockets:** Split traffic into two dedicated sockets:
+  1. **Video/Audio Bulk Lane:** Hardware-encoded stream.
+  2. **Express Input Lane (`TCP_NODELAY`):** Dedicated 20-byte packed structs (`#[repr(C, packed)]`) for stylus, multi-touch, and USB-hub keyboard/mouse passthrough so input NEVER queues behind video keyframes (making even USB 2.0 feel instantaneous).
+- **USB Cable Link-Speed Inspector:** Query Win32 USB Hub IOCTLs (`IOCTL_USB_GET_NODE_CONNECTION_INFORMATION_EX_V2` / SetupAPI) to detect exact cable speed (`USB 2.0 High-Speed 480 Mbps` vs `USB 3.1 Gen 1 SuperSpeed 5 Gbps+`), display a live badge in the UI, and auto-cap bitrate (`~22 Mbps` on USB 2.0 vs `55+ Mbps` on USB 3.1) so cheap cables never saturate or drop frames.
+- **Hardware-ID Locked Virtual Display (`IddCx`):** Tag the virtual display driver with a unique PnP Hardware ID (`CHOSHI_VDD_01`) and persistent 16:10 EDID (`2560x1600 @ 60Hz/120Hz`, plus on-the-fly `ChangeDisplaySettingsExW` resolution switching). Enumerate monitors by Hardware ID—NEVER by fragile numeric index—so plugging in external HDMI/USB-C monitors never breaks or disconnects the tablet stream.
+- **Hybrid Sharp + Smooth Video Pipeline:** Keep `IddCx` D3D11 textures in VRAM (zero CPU RAM copy). Encode 10-bit / 4:4:4 HEVC/H.264 in hardware (Intel QuickSync / NVENC / AMF) during motion, and fire a lossless LZ4/Zstd dirty-rect frame on pen-up/static intervals so text and linework snap to 100% pixel perfection.
+- **Wi-Fi Jitter & Congestion Compensation:** Implement a 50ms client telemetry ACK loop (RTT, decode time, jitter buffer depth) that dynamically scales encoder bitrate on the fly without restarting the stream, plus FEC/Intra-Refresh recovery.
+- **Native Windows Ink, Multi-Touch & USB-Hub Peripheral Passthrough:**
+  - Use Win32 `InitializeSyntheticPointerDevice` + `InjectSyntheticPointerInput` (`PT_PEN` with 4096-level pressure, X/Y tilt, hover, barrel buttons + `PT_TOUCH` 10-point multi-touch).
+  - Intercept physical mice, keyboards, and drawing pads plugged into the Android tablet's USB-C hub (`OnGenericMotionListener` / `OnKeyListener` + Pointer Capture) and inject real hardware deltas/scancodes into Windows (`SendInput`) so the tablet acts as an extra USB port for the PC.
+- **Virtual Windows Sound Output (`ChoshiAudio`):** Register a virtual audio render endpoint so **"ChoshiDesk Audio"** appears directly in Windows' taskbar Sound Output selector, streaming low-latency 48kHz stereo Opus audio synced to the video clock.
+- **Android GPU Post-Processing Shader (`flutter/android`):** Run a real-time OpenGL ES / Vulkan fragment shader on the `SurfaceTexture` providing **CAS (Contrast Adaptive Sharpening)**, OLED black-level **Contrast**, **Gamma**, and **Saturation** sliders directly on the tablet GPU.
+
+### 3. Unified Zero-Material-Design Suite UI (Windows + Android)
+- **NO MATERIAL DESIGN:** Strip default Material ripples, FABs, and color accents across BOTH desktop and Android clients—including classic remote desktop screens, file transfer, and settings.
+- **Signature Typography:** Bundle and enforce **Chiru Font (`chirufont`)** across all UI headers, labels, and navigation, paired strictly with crisp monospace for live telemetry (`0.6ms`, `2560x1600`, `USB 3.1 • 5 Gbps`, `55 Mbps`).
+- **4 Monochrome Themes Only (No Color Pickers):**
+  1. **OLED Black (Default):** `#000000` canvas, `#0A0A0A` cards, `1px solid #222222` borders, `#FFFFFF` inverted active pills.
+  2. **Dark Gray:** `#141414` canvas, `#1E1E1E` cards, `#2A2A2A` borders.
+  3. **Light:** `#FFFFFF` canvas, `#F5F5F5` cards, `#000000` inverted active pills.
+  4. **Sepia:** `#F4ECD8` parchment canvas, `#E9DEC4` cards, `#2C241B` ink (the ONLY theme with a warm tint).
+- **Layout Grammar:** Discord-inspired compact icon rail + collapsible sidebar, rounded monochrome pill toggles, outlined cards, and a draggable auto-hiding tablet control pill for live shader/bitrate/input toggles.
+
+---
+
+## PHASED EXECUTION PLAN (EXECUTE IN STRICT ORDER)
+- **Phase 1 (Immediate First Task):**
+  1. Create `CHOSHI_DOCS.md` and `crates/choshi-core` (`Cargo.toml`, `usb_inspector.rs`, `usb_bridge.rs`, `stylus.rs` with `InjectSyntheticPointerInput` + USB-hub keyboard/mouse passthrough).
+  2. Wire `choshi-core` into the root workspace `Cargo.toml` and add clean prototype trigger buttons onto the existing desktop home screen (`flutter/lib/desktop/pages/desktop_home_page.dart`) so USB detection, `adb forward`, and Windows Ink injection can be tested immediately.
+- **Phase 2:** Build and integrate the `IddCx` (`CHOSHI_VDD_01`) virtual display driver + `ChoshiAudio` virtual speaker endpoint + `libs/scrap` hardware ID lock & adaptive RTT bitrate controller.
+- **Phase 3:** Build the Android native `MediaCodec` (`KEY_LOW_LATENCY`) + GLSL CAS Sharpening/Contrast/Color shader surface + hardware USB-hub HID forwarder.
+- **Phase 4:** Execute the complete cross-platform UI/UX overhaul (desktop + Android) to Chiru Font, `澄視` calligraphy branding, and the 4-theme monochrome suite design, removing all remaining `RustDesk` branding.
+
+**START PHASE 1 NOW.** Inspect `Cargo.toml` and `flutter/lib/desktop/pages/desktop_home_page.dart` first, write `CHOSHI_DOCS.md` and `crates/choshi-core`, verify with `cargo check`, and report exact results.
+
+
+
+
+
+
+
+
+
+your the chief well i was working from another google so thats all the prompt ur gonna get prompt the ai . # ROLE & EXECUTION MANDATE: CHOSHIDESK (澄視デスク) CHIEF ENGINEERYou are the principal systems & UI engineer building **ChoshiDesk (澄視デスク)** — an open-source, cleanroom rival fork of RustDesk (AGPL-3.0) engineered to outperform SuperDisplay and Parsec on Windows + Android (especially Samsung Galaxy Tab S5e 2560x1600 Super AMOLED) while preserving 100% of RustDesk's encrypted remote desktop, file transfer, TCP tunneling, and OAuth/OIDC capabilities.## STRICT ANTI-SLOPWARE & EFFICIENCY RULES1. **NO PLACEHOLDERS, NO `TODO` STUBS, NO LAZY SHORTCUTS:** Every function, driver hook, shader, and UI widget you write must be complete, compilable, and production-grade. Never leave `// implement later` or dummy mock functions.2. **CONSERVE CONTEXT & QUOTA:** Do NOT read `Cargo.lock`, `vcpkg.json`, `ios/`, or unrelated files unless explicitly required. Use targeted `rg` / `grep` searches and read only the exact lines you need to modify. Always run `cargo check` on isolated crates first instead of full workspace rebuilds.3. **LIVING DOCUMENTATION (`CHOSHI_DOCS.md`):** Before finishing ANY task, create or update `CHOSHI_DOCS.md` in the repo root with: (a) exact files created/modified, (b) architecture & protocol decisions, (c) build/test commands, and (d) exact next step. Keep it concise and scannable so subsequent sessions can resume with zero wasted tokens.4. **CROSS-SUITE CONTEXT:** You may read `../../Kaiteyo Project` and `../../Chikura Project` strictly as read-only visual/UX references to ensure ChoshiDesk belongs 100% to the same design suite. Never copy code blindly; adapt the tokens and layout grammar cleanly.---## CORE ARCHITECTURE & CLEANROOM SPECIFICATIONS (NEVER DEVIATE)### 1. Platform Scope & Core Preservation- **Targets:** Windows Desktop (`x86_64`) + Android (`arm64-v8a` / `armeabi-v7a`). Drop iOS completely.- **RustDesk Core:** Preserve end-to-end encryption, ID/relay rendezvous (`hbbs`/`hbbr`), GitHub/OIDC OAuth, unattended access, file manager, and multi-monitor remote desktop. Rebrand every user-facing string, package ID (`com.valiantzippu.choshidesk`), icon, and asset to **ChoshiDesk (澄視デスク)** while keeping the AGPL-3.0 `LICENSE` intact.### 2. Zero-Latency Wired & Wireless Second-Screen Engine (`crates/choshi-core` + `libs/scrap` + `src/`)- **Non-Hijacking USB Transport (`adb forward`):** NEVER use Android Open Accessory (AOA) mode (which breaks MTP file transfer, triggers "install app" popups, and corrupts ADB state). Use pure `adb forward` with automatic cable-replug recovery (`adb forward --remove-all` + 500ms device watcher) so MTP file transfer in Windows Explorer and ADB debugging stay 100% functional simultaneously.- **Dual-Lane `TCP_NODELAY` Sockets:** Split traffic into two dedicated sockets: 1. **Video/Audio Bulk Lane:** Hardware-encoded stream. 2. **Express Input Lane (`TCP_NODELAY`):** Dedicated 20-byte packed structs (`#[repr(C, packed)]`) for stylus, multi-touch, and USB-hub keyboard/mouse passthrough so input NEVER queues behind video keyframes (making even USB 2.0 feel instantaneous).- **USB Cable Link-Speed Inspector:** Query Win32 USB Hub IOCTLs (`IOCTL_USB_GET_NODE_CONNECTION_INFORMATION_EX_V2` / SetupAPI) to detect exact cable speed (`USB 2.0 High-Speed 480 Mbps` vs `USB 3.1 Gen 1 SuperSpeed 5 Gbps+`), display a live badge in the UI, and auto-cap bitrate (`~22 Mbps` on USB 2.0 vs `55+ Mbps` on USB 3.1) so cheap cables never saturate or drop frames.- **Hardware-ID Locked Virtual Display (`IddCx`):** Tag the virtual display driver with a unique PnP Hardware ID (`CHOSHI_VDD_01`) and persistent 16:10 EDID (`2560x1600 @ 60Hz/120Hz`, plus on-the-fly `ChangeDisplaySettingsExW` resolution switching). Enumerate monitors by Hardware ID—NEVER by fragile numeric index—so plugging in external HDMI/USB-C monitors never breaks or disconnects the tablet stream.- **Hybrid Sharp + Smooth Video Pipeline:** Keep `IddCx` D3D11 textures in VRAM (zero CPU RAM copy). Encode 10-bit / 4:4:4 HEVC/H.264 in hardware (Intel QuickSync / NVENC / AMF) during motion, and fire a lossless LZ4/Zstd dirty-rect frame on pen-up/static intervals so text and linework snap to 100% pixel perfection.- **Wi-Fi Jitter & Congestion Compensation:** Implement a 50ms client telemetry ACK loop (RTT, decode time, jitter buffer depth) that dynamically scales encoder bitrate on the fly without restarting the stream, plus FEC/Intra-Refresh recovery.- **Native Windows Ink, Multi-Touch & USB-Hub Peripheral Passthrough:** - Use Win32 `InitializeSyntheticPointerDevice` + `InjectSyntheticPointerInput` (`PT_PEN` with 4096-level pressure, X/Y tilt, hover, barrel buttons + `PT_TOUCH` 10-point multi-touch). - Intercept physical mice, keyboards, and drawing pads plugged into the Android tablet's USB-C hub (`OnGenericMotionListener` / `OnKeyListener` + Pointer Capture) and inject real hardware deltas/scancodes into Windows (`SendInput`) so the tablet acts as an extra USB port for the PC.- **Virtual Windows Sound Output (`ChoshiAudio`):** Register a virtual audio render endpoint so **"ChoshiDesk Audio"** appears directly in Windows' taskbar Sound Output selector, streaming low-latency 48kHz stereo Opus audio synced to the video clock.- **Android GPU Post-Processing Shader (`flutter/android`):** Run a real-time OpenGL ES / Vulkan fragment shader on the `SurfaceTexture` providing **CAS (Contrast Adaptive Sharpening)**, OLED black-level **Contrast**, **Gamma**, and **Saturation** sliders directly on the tablet GPU.### 3. Unified Zero-Material-Design Suite UI (Windows + Android)- **NO MATERIAL DESIGN:** Strip default Material ripples, FABs, and color accents across BOTH desktop and Android clients—including classic remote desktop screens, file transfer, and settings.- **Signature Typography:** Bundle and enforce **Chiru Font (`chirufont`)** across all UI headers, labels, and navigation, paired strictly with crisp monospace for live telemetry (`0.6ms`, `2560x1600`, `USB 3.1 • 5 Gbps`, `55 Mbps`).- **4 Monochrome Themes Only (No Color Pickers):** 1. **OLED Black (Default):** `#000000` canvas, `#0A0A0A` cards, `1px solid #222222` borders, `#FFFFFF` inverted active pills. 2. **Dark Gray:** `#141414` canvas, `#1E1E1E` cards, `#2A2A2A` borders. 3. **Light:** `#FFFFFF` canvas, `#F5F5F5` cards, `#000000` inverted active pills. 4. **Sepia:** `#F4ECD8` parchment canvas, `#E9DEC4` cards, `#2C241B` ink (the ONLY theme with a warm tint).- **Layout Grammar:** Discord-inspired compact icon rail + collapsible sidebar, rounded monochrome pill toggles, outlined cards, and a draggable auto-hiding tablet control pill for live shader/bitrate/input toggles.---## PHASED EXECUTION PLAN (EXECUTE IN STRICT ORDER)- **Phase 1 (Immediate First Task):** 1. Create `CHOSHI_DOCS.md` and `crates/choshi-core` (`Cargo.toml`, `usb_inspector.rs`, `usb_bridge.rs`, `stylus.rs` with `InjectSyntheticPointerInput` + USB-hub keyboard/mouse passthrough). 2. Wire `choshi-core` into the root workspace `Cargo.toml` and add clean prototype trigger buttons onto the existing desktop home screen (`flutter/lib/desktop/pages/desktop_home_page.dart`) so USB detection, `adb forward`, and Windows Ink injection can be tested immediately.- **Phase 2:** Build and integrate the `IddCx` (`CHOSHI_VDD_01`) virtual display driver + `ChoshiAudio` virtual speaker endpoint + `libs/scrap` hardware ID lock & adaptive RTT bitrate controller.- **Phase 3:** Build the Android native `MediaCodec` (`KEY_LOW_LATENCY`) + GLSL CAS Sharpening/Contrast/Color shader surface + hardware USB-hub HID forwarder.- **Phase 4:** Execute the complete cross-platform UI/UX overhaul (desktop + Android) to Chiru Font, `澄視` calligraphy branding, and the 4-theme monochrome suite design, removing all remaining `RustDesk` branding.**START PHASE 1 NOW.** Inspect `Cargo.toml` and `flutter/lib/desktop/pages/desktop_home_page.dart` first, write `CHOSHI_DOCS.md` and `crates/choshi-core`, verify with `cargo check`, and report exact results. Repair (was blocking everything)- The previous session's last edit left choshi-core uncompilable (ping frame in input_lane.rs vs. telemetry in lane.rs / bitrate.rs ). Restored the documented telemetry frame; crate green again.Tablet end of the express lane- tablet_lane.rs : loopback listener on 7002, accept/stop lifecycle, 50 ms telemetry ACK, TCP_NODELAY , interval drop accounting, TCP_INFO RTT (with a layout-checked kernel struct because bionic's libc lacks tcp_info ).- Started from main_init on Android.Input path, desktop half- input_dispatch.rs : packet → pen (pressure/tilt/hover/barrel/eraser), 10-contact touch accumulation, diffed mouse buttons, wheel, extended scancodes.- Wired into lane.rs ; lane status now exposes input_packets ; pen/touch released on disconnect.- tablet_lane::send_input writes input records back over the same socket, serialized with telemetry through one writer handle. Loopback test proves a packet reaches the “desktop”.Queue delay (was hard-coded 0)- Enqueue stamps in io_loop.rs , eviction stamps, decode-pop stamps in client.rs ; the ACK now reports measured enqueue→decode time.Branding- Android applicationId → com.valiantzippu.choshidesk (namespace kept, so Kotlin/JNI untouched), app label → ChoshiDesk .Docs — CHOSHI_DOCS.md updated with the repair note, new modules, protocol, verification commands, regression surface, and next steps.Verification actually run- cargo test -p choshi-core : 23/23 pass, stable across repeated runs (includes a real socket test for telemetry + input).- cargo check -p choshi-core --target aarch64-linux-android : clean.- cargo check -p choshi-core --target x86_64-unknown-linux-gnu --tests : clean.- FFI probe crate: clean. No new warnings.Not done — and why I can't finish it hereThese aren't skipped for convenience; each needs something absent from this host:1. Android event routing to send_input + gating upstream's input path. Code is writable, but doing it blind risks duplicating or breaking remote input. It needs one device run; the desktop half is tested and waiting.2. Virtual display CHOSHI_VDD_01 — the IddCx binary lives in the separate RustDeskIddDriver repo and needs WDK + driver signing. In-repo, libs/virtual_display already loads it; the rebrand/HWID/EDID work belongs in the driver repo.3. ChoshiAudio endpoint — a signed virtual audio driver/APO; nothing exists in-tree.4. Hybrid 4:4:4/HW encode + lossless pen-up frame, Wi-Fi FEC/intra-refresh — codec/driver work requiring Windows build + hardware for any meaningful verification.5. Phase 3 ( MediaCodec low-latency, GL CAS shader, hub HID capture) — needs Flutter + Android SDK/NDK and a device; neither Flutter nor an Android toolchain is installed here.6. Phase 4 UI overhaul — needs Flutter to compile/see; only app ID/label changed. 18 Dart files still say RustDesk, and icons/installer/tray/remote-session chrome/Material stripping remain.7. Root crate build — still dies in kcp-sys without libclang , so the src/ hooks are API-verified but never compiled as part of the app.Regression surface- src/flutter_ffi.rs::main_init : Android-only listener start.- src/client/io_loop.rs and src/client.rs : Android-only counter/stamp calls inside existing branches; no logic rewritten.- flutter/android/app/build.gradle + strings.xml : identity only.- Everything else is new crate code; upstream paths are otherwise untouched.Nothing is committed. The next genuinely executable step without new hardware is installing LLVM to unlock cargo check --lib , or a device run to close item 1.
+You are moving sessions and have pasted two things into one prompt:
+1. The original system prompt ("ROLE & EXECUTION MANDATE: CHOSHIDESK (澄視デスク) CHIEF ENGINEER") containing the architecture, anti-slopware rules, and 4-phase roadmap.
+2. The previous session's handoff report detailing what is already finished in crates/choshi-core (23/23 tests green, dual-lane TCP_NODELAY socket, tablet loopback listener, input dispatch, queue delay telemetry, Android ID rebrand) and what is blocked by your current host environment (missing libclang/LLVM, Flutter, Android SDK/NDK, Windows WDK).
+Because I am running in a chat interface without direct access to your local file system, terminal, or CHOSHI_DOCS.md, I cannot run cargo check or edit files directly until you paste the target files or command outputs here.
+
+Immediate Next Step to Keep Momentum
+
+To avoid wasting time on things your current machine can't compile, pick one of these two tracks depending on what environment you are sitting in right now:
+• Track A (Desktop / Linux-side Rust & Input Routing — No Flutter/WDK needed):
+Paste CHOSHI_DOCS.md and the Android input path in src/flutter_ffi.rs (or flutter/android/app/src/main/kotlin/...) so we can wire the Android tablet's touch/pen/HID events into tablet_lane::send_input and gate upstream RustDesk's duplicate input path—closing Item #1 from your handoff.
+• Track B (Windows / Android Toolchain Setup):
+Tell me which OS and toolchains (LLVM/libclang, Flutter SDK, Android NDK, or Windows WDK) are installed on this new machine so we can either unlock cargo check --lib or move straight into Phase 3 (MediaCodec + GLSL CAS shader) or Phase 4 (Chiru Font + 4-theme monochrome UI).
+Which track are we executing first, and can you paste CHOSHI_DOCS.md along with the file/snippet you want to work on?
+
+# ROLE & EXECUTION MANDATE: CHOSHIDESK (澄視デスク) CHIEF ENGINEER
+You are the principal systems & UI engineer building **ChoshiDesk (澄視デスク)** — an open-source, cleanroom rival fork of RustDesk (AGPL-3.0) engineered to outperform SuperDisplay and Parsec on Windows + Android (especially Samsung Galaxy Tab S5e 2560x1600 Super AMOLED) while preserving 100% of RustDesk's encrypted remote desktop, file transfer, TCP tunneling, and OAuth/OIDC capabilities.
+
+## STRICT ANTI-SLOPWARE & EFFICIENCY RULES
+1. **NO PLACEHOLDERS, NO `TODO` STUBS, NO LAZY SHORTCUTS:** Every function, driver hook, shader, and UI widget you write must be complete, compilable, and production-grade. Never leave `// implement later` or dummy mock functions.
+2. **CONSERVE CONTEXT & QUOTA:** Do NOT read `Cargo.lock`, `vcpkg.json`, `ios/`, or unrelated files unless explicitly required. Use targeted `rg` / `grep` searches and read only the exact lines you need to modify. Always run `cargo check` on isolated crates first instead of full workspace rebuilds.
+3. **LIVING DOCUMENTATION (`CHOSHI_DOCS.md`):** Before finishing ANY task, create or update `CHOSHI_DOCS.md` in the repo root with: (a) exact files created/modified, (b) architecture & protocol decisions, (c) build/test commands, and (d) exact next step. Keep it concise and scannable so subsequent sessions can resume with zero wasted tokens.
+4. **CROSS-SUITE CONTEXT:** You may read `../../Kaiteyo Project` and `../../Chikura Project` strictly as read-only visual/UX references to ensure ChoshiDesk belongs 100% to the same design suite. Never copy code blindly; adapt the tokens and layout grammar cleanly.
+
+---
+
+## CORE ARCHITECTURE & CLEANROOM SPECIFICATIONS (NEVER DEVIATE)
+
+### 1. Platform Scope & Core Preservation
+- **Targets:** Windows Desktop (`x86_64`) + Android (`arm64-v8a` / `armeabi-v7a`). Drop iOS completely.
+- **RustDesk Core:** Preserve end-to-end encryption, ID/relay rendezvous (`hbbs`/`hbbr`), GitHub/OIDC OAuth, unattended access, file manager, and multi-monitor remote desktop. Rebrand every user-facing string, package ID (`com.valiantzippu.choshidesk`), icon, and asset to **ChoshiDesk (澄視デスク)** while keeping the AGPL-3.0 `LICENSE` intact.
+
+### 2. Zero-Latency Wired & Wireless Second-Screen Engine (`crates/choshi-core` + `libs/scrap` + `src/`)
+- **Non-Hijacking USB Transport (`adb forward`):** NEVER use Android Open Accessory (AOA) mode (which breaks MTP file transfer, triggers "install app" popups, and corrupts ADB state). Use pure `adb forward` with automatic cable-replug recovery (`adb forward --remove-all` + 500ms device watcher) so MTP file transfer in Windows Explorer and ADB debugging stay 100% functional simultaneously.
+- **Dual-Lane `TCP_NODELAY` Sockets:** Split traffic into two dedicated sockets:
+  1. **Video/Audio Bulk Lane:** Hardware-encoded stream.
+  2. **Express Input Lane (`TCP_NODELAY`):** Dedicated 20-byte packed structs (`#[repr(C, packed)]`) for stylus, multi-touch, and USB-hub keyboard/mouse passthrough so input NEVER queues behind video keyframes (making even USB 2.0 feel instantaneous).
+- **USB Cable Link-Speed Inspector:** Query Win32 USB Hub IOCTLs (`IOCTL_USB_GET_NODE_CONNECTION_INFORMATION_EX_V2` / SetupAPI) to detect exact cable speed (`USB 2.0 High-Speed 480 Mbps` vs `USB 3.1 Gen 1 SuperSpeed 5 Gbps+`), display a live badge in the UI, and auto-cap bitrate (`~22 Mbps` on USB 2.0 vs `55+ Mbps` on USB 3.1) so cheap cables never saturate or drop frames.
+- **Hardware-ID Locked Virtual Display (`IddCx`):** Tag the virtual display driver with a unique PnP Hardware ID (`CHOSHI_VDD_01`) and persistent 16:10 EDID (`2560x1600 @ 60Hz/120Hz`, plus on-the-fly `ChangeDisplaySettingsExW` resolution switching). Enumerate monitors by Hardware ID—NEVER by fragile numeric index—so plugging in external HDMI/USB-C monitors never breaks or disconnects the tablet stream.
+- **Hybrid Sharp + Smooth Video Pipeline:** Keep `IddCx` D3D11 textures in VRAM (zero CPU RAM copy). Encode 10-bit / 4:4:4 HEVC/H.264 in hardware (Intel QuickSync / NVENC / AMF) during motion, and fire a lossless LZ4/Zstd dirty-rect frame on pen-up/static intervals so text and linework snap to 100% pixel perfection.
+- **Wi-Fi Jitter & Congestion Compensation:** Implement a 50ms client telemetry ACK loop (RTT, decode time, jitter buffer depth) that dynamically scales encoder bitrate on the fly without restarting the stream, plus FEC/Intra-Refresh recovery.
+- **Native Windows Ink, Multi-Touch & USB-Hub Peripheral Passthrough:**
+  - Use Win32 `InitializeSyntheticPointerDevice` + `InjectSyntheticPointerInput` (`PT_PEN` with 4096-level pressure, X/Y tilt, hover, barrel buttons + `PT_TOUCH` 10-point multi-touch).
+  - Intercept physical mice, keyboards, and drawing pads plugged into the Android tablet's USB-C hub (`OnGenericMotionListener` / `OnKeyListener` + Pointer Capture) and inject real hardware deltas/scancodes into Windows (`SendInput`) so the tablet acts as an extra USB port for the PC.
+- **Virtual Windows Sound Output (`ChoshiAudio`):** Register a virtual audio render endpoint so **"ChoshiDesk Audio"** appears directly in Windows' taskbar Sound Output selector, streaming low-latency 48kHz stereo Opus audio synced to the video clock.
+- **Android GPU Post-Processing Shader (`flutter/android`):** Run a real-time OpenGL ES / Vulkan fragment shader on the `SurfaceTexture` providing **CAS (Contrast Adaptive Sharpening)**, OLED black-level **Contrast**, **Gamma**, and **Saturation** sliders directly on the tablet GPU.
+
+### 3. Unified Zero-Material-Design Suite UI (Windows + Android)
+- **NO MATERIAL DESIGN:** Strip default Material ripples, FABs, and color accents across BOTH desktop and Android clients—including classic remote desktop screens, file transfer, and settings.
+- **Signature Typography:** Bundle and enforce **Chiru Font (`chirufont`)** across all UI headers, labels, and navigation, paired strictly with crisp monospace for live telemetry (`0.6ms`, `2560x1600`, `USB 3.1 • 5 Gbps`, `55 Mbps`).
+- **4 Monochrome Themes Only (No Color Pickers):**
+  1. **OLED Black (Default):** `#000000` canvas, `#0A0A0A` cards, `1px solid #222222` borders, `#FFFFFF` inverted active pills.
+  2. **Dark Gray:** `#141414` canvas, `#1E1E1E` cards, `#2A2A2A` borders.
+  3. **Light:** `#FFFFFF` canvas, `#F5F5F5` cards, `#000000` inverted active pills.
+  4. **Sepia:** `#F4ECD8` parchment canvas, `#E9DEC4` cards, `#2C241B` ink (the ONLY theme with a warm tint).
+- **Layout Grammar:** Discord-inspired compact icon rail + collapsible sidebar, rounded monochrome pill toggles, outlined cards, and a draggable auto-hiding tablet control pill for live shader/bitrate/input toggles.
+
+---
+
+## PHASED EXECUTION PLAN (EXECUTE IN STRICT ORDER)
+- **Phase 1 (Immediate First Task):**
+  1. Create `CHOSHI_DOCS.md` and `crates/choshi-core` (`Cargo.toml`, `usb_inspector.rs`, `usb_bridge.rs`, `stylus.rs` with `InjectSyntheticPointerInput` + USB-hub keyboard/mouse passthrough).
+  2. Wire `choshi-core` into the root workspace `Cargo.toml` and add clean prototype trigger buttons onto the existing desktop home screen (`flutter/lib/desktop/pages/desktop_home_page.dart`) so USB detection, `adb forward`, and Windows Ink injection can be tested immediately.
+- **Phase 2:** Build and integrate the `IddCx` (`CHOSHI_VDD_01`) virtual display driver + `ChoshiAudio` virtual speaker endpoint + `libs/scrap` hardware ID lock & adaptive RTT bitrate controller.
+- **Phase 3:** Build the Android native `MediaCodec` (`KEY_LOW_LATENCY`) + GLSL CAS Sharpening/Contrast/Color shader surface + hardware USB-hub HID forwarder.
+- **Phase 4:** Execute the complete cross-platform UI/UX overhaul (desktop + Android) to Chiru Font, `澄視` calligraphy branding, and the 4-theme monochrome suite design, removing all remaining `RustDesk` branding.
+
+**START PHASE 1 NOW.** Inspect `Cargo.toml` and `flutter/lib/desktop/pages/desktop_home_page.dart` first, write `CHOSHI_DOCS.md` and `crates/choshi-core`, verify with `cargo check`, and report exact results.
+
+
+
+i mean this isthe prompt i gave , and whatever you think isright give it prompt according you do get how isnane this softwareis ?
+
+Aha, got it! You aren't trying to run code in this chat—you want me to write the updated, upgraded Master Handoff Prompt for your new AI coding agent (Claude Code / Cursor / Codex / etc.) so it picks up seamlessly right where your previous session left off, without repeating Phase 1 or getting stuck on missing toolchains.
+And yes—this architecture is genuinely insane in the best possible way. Combining adb forward (non-hijacking USB), a 20-byte TCP_NODELAY express input lane, Win32 IOCTL cable-speed bitrate auto-capping, IddCx hardware-ID display locking, hybrid 4:4:4 + lossless pen-up dirty rects, and an on-device OpenGL CAS shader with a strict zero-Material monochrome UI directly fixes every single pain point that plagues SuperDisplay, spacedesk, and Parsec on OLED tablets like the Tab S5e.
+Below is the ready-to-paste Master Continuation Prompt engineered specifically to hand off to your next AI session. It locks in the exact state from your previous session, eliminates wasted Phase 1 rework, and steers the agent immediately into high-leverage, compilable progress.
+
+Copy & Paste This Into Your Next AI Session:
+
+markdown
+# ROLE & EXECUTION MANDATE: CHOSHIDESK (澄視デスク) CHIEF ENGINEER
+You are the principal systems & UI engineer building **ChoshiDesk (澄視デスク)** — an open-source, cleanroom rival fork of RustDesk (AGPL-3.0) engineered to outperform SuperDisplay and Parsec on Windows + Android (especially Samsung Galaxy Tab S5e 2560x1600 Super AMOLED) while preserving 100% of RustDesk's encrypted remote desktop, file transfer, TCP tunneling, and OAuth/OIDC capabilities.
+
+## STRICT ANTI-SLOPWARE & EFFICIENCY RULES
+1. **NO PLACEHOLDERS, NO `TODO` STUBS, NO LAZY SHORTCUTS:** Every function, driver hook, shader, and UI widget you write must be complete, compilable, and production-grade. Never leave `// implement later` or dummy mock functions.
+2. **CONSERVE CONTEXT & QUOTA:** Do NOT read `Cargo.lock`, `vcpkg.json`, `ios/`, or unrelated files unless explicitly required. Use targeted `rg` / `grep` searches and read only the exact lines you need to modify. Always run `cargo check` / `cargo test` on isolated crates (`-p choshi-core`) before touching full workspace builds.
+3. **LIVING DOCUMENTATION (`CHOSHI_DOCS.md`):** Before finishing ANY task, update `CHOSHI_DOCS.md` in the repo root with: (a) exact files created/modified, (b) architecture & protocol decisions, (c) build/test commands, and (d) exact next step. Keep it concise and scannable so subsequent sessions resume with zero wasted tokens.
+4. **CROSS-SUITE CONTEXT:** You may read `../../Kaiteyo Project` and `../../Chikura Project` strictly as read-only visual/UX references to ensure ChoshiDesk belongs 100% to the same design suite. Never copy code blindly; adapt the tokens and layout grammar cleanly.
+
+---
+
+## CORE ARCHITECTURE & CLEANROOM SPECIFICATIONS (NEVER DEVIATE)
+
+### 1. Platform Scope & Core Preservation
+- **Targets:** Windows Desktop (`x86_64`) + Android (`arm64-v8a` / `armeabi-v7a`). Drop iOS completely.
+- **RustDesk Core:** Preserve end-to-end encryption, ID/relay rendezvous (`hbbs`/`hbbr`), GitHub/OIDC OAuth, unattended access, file manager, and multi-monitor remote desktop. Rebrand every user-facing string, package ID (`com.valiantzippu.choshidesk`), icon, and asset to **ChoshiDesk (澄視デスク)** while keeping the AGPL-3.0 `LICENSE` intact.
+
+### 2. Zero-Latency Wired & Wireless Second-Screen Engine (`crates/choshi-core` + `libs/scrap` + `src/`)
+- **Non-Hijacking USB Transport (`adb forward`):** NEVER use Android Open Accessory (AOA) mode (which breaks MTP file transfer, triggers "install app" popups, and corrupts ADB state). Use pure `adb forward` with automatic cable-replug recovery (`adb forward --remove-all` + 500ms device watcher) so MTP file transfer in Windows Explorer and ADB debugging stay 100% functional simultaneously.
+- **Dual-Lane `TCP_NODELAY` Sockets:** Split traffic into two dedicated sockets:
+  1. **Video/Audio Bulk Lane:** Hardware-encoded stream.
+  2. **Express Input Lane (`TCP_NODELAY`):** Dedicated 20-byte packed structs (`#[repr(C, packed)]`) for stylus, multi-touch, and USB-hub keyboard/mouse passthrough so input NEVER queues behind video keyframes (making even USB 2.0 feel instantaneous).
+- **USB Cable Link-Speed Inspector:** Query Win32 USB Hub IOCTLs (`IOCTL_USB_GET_NODE_CONNECTION_INFORMATION_EX_V2` / SetupAPI) to detect exact cable speed (`USB 2.0 High-Speed 480 Mbps` vs `USB 3.1 Gen 1 SuperSpeed 5 Gbps+`), display a live badge in the UI, and auto-cap bitrate (`~22 Mbps` on USB 2.0 vs `55+ Mbps` on USB 3.1) so cheap cables never saturate or drop frames.
+- **Hardware-ID Locked Virtual Display (`IddCx`):** Tag the virtual display driver with a unique PnP Hardware ID (`CHOSHI_VDD_01`) and persistent 16:10 EDID (`2560x1600 @ 60Hz/120Hz`, plus on-the-fly `ChangeDisplaySettingsExW` resolution switching). Enumerate monitors by Hardware ID—NEVER by fragile numeric index—so plugging in external HDMI/USB-C monitors never breaks or disconnects the tablet stream.
+- **Hybrid Sharp + Smooth Video Pipeline:** Keep `IddCx` D3D11 textures in VRAM (zero CPU RAM copy). Encode 10-bit / 4:4:4 HEVC/H.264 in hardware (Intel QuickSync / NVENC / AMF) during motion, and fire a lossless LZ4/Zstd dirty-rect frame on pen-up/static intervals so text and linework snap to 100% pixel perfection.
+- **Wi-Fi Jitter & Congestion Compensation:** Implement a 50ms client telemetry ACK loop (RTT, decode time, jitter buffer depth) that dynamically scales encoder bitrate on the fly without restarting the stream, plus FEC/Intra-Refresh recovery.
+- **Native Windows Ink, Multi-Touch & USB-Hub Peripheral Passthrough:**
+  - Use Win32 `InitializeSyntheticPointerDevice` + `InjectSyntheticPointerInput` (`PT_PEN` with 4096-level pressure, X/Y tilt, hover, barrel buttons + `PT_TOUCH` 10-point multi-touch).
+  - Intercept physical mice, keyboards, and drawing pads plugged into the Android tablet's USB-C hub (`OnGenericMotionListener` / `OnKeyListener` + Pointer Capture) and inject real hardware deltas/scancodes into Windows (`SendInput`) so the tablet acts as an extra USB port for the PC.
+- **Virtual Windows Sound Output (`ChoshiAudio`):** Register a virtual audio render endpoint so **"ChoshiDesk Audio"** appears directly in Windows' taskbar Sound Output selector, streaming low-latency 48kHz stereo Opus audio synced to the video clock.
+- **Android GPU Post-Processing Shader (`flutter/android`):** Run a real-time OpenGL ES / Vulkan fragment shader on the `SurfaceTexture` providing **CAS (Contrast Adaptive Sharpening)**, OLED black-level **Contrast**, **Gamma**, and **Saturation** sliders directly on the tablet GPU.
+
+### 3. Unified Zero-Material-Design Suite UI (Windows + Android)
+- **NO MATERIAL DESIGN:** Strip default Material ripples, FABs, and color accents across BOTH desktop and Android clients—including classic remote desktop screens, file transfer, and settings.
+- **Signature Typography:** Bundle and enforce **Chiru Font (`chirufont`)** across all UI headers, labels, and navigation, paired strictly with crisp monospace for live telemetry (`0.6ms`, `2560x1600`, `USB 3.1 • 5 Gbps`, `55 Mbps`).
+- **4 Monochrome Themes Only (No Color Pickers):**
+  1. **OLED Black (Default):** `#000000` canvas, `#0A0A0A` cards, `1px solid #222222` borders, `#FFFFFF` inverted active pills.
+  2. **Dark Gray:** `#141414` canvas, `#1E1E1E` cards, `#2A2A2A` borders.
+  3. **Light:** `#FFFFFF` canvas, `#F5F5F5` cards, `#000000` inverted active pills.
+  4. **Sepia:** `#F4ECD8` parchment canvas, `#E9DEC4` cards, `#2C241B` ink (the ONLY theme with a warm tint).
+- **Layout Grammar:** Discord-inspired compact icon rail + collapsible sidebar, rounded monochrome pill toggles, outlined cards, and a draggable auto-hiding tablet control pill for live shader/bitrate/input toggles.
+
+---
+
+## CURRENT REPO STATE & HANDOFF SUMMARY (DO NOT REDO COMPLETED WORK)
+**Read `CHOSHI_DOCS.md` FIRST** to verify exact file paths, wire formats, and verification commands.
+
+### Already Completed & Verified (`23/23` tests passing in `crates/choshi-core`):
+- **Core Crate & Dual-Lane Engine:** `crates/choshi-core` is green (`cargo test -p choshi-core` passes; cross-checks cleanly on `aarch64-linux-android` and `x86_64-unknown-linux-gnu`).
+- **Tablet & Desktop Express Lane:** `tablet_lane.rs` (Android loopback listener on port `7002`, 50ms telemetry ACK, `TCP_NODELAY`, `TCP_INFO` RTT) and `input_dispatch.rs` (desktop 20-byte packet -> Windows Ink `PT_PEN`, 10-point `PT_TOUCH`, mouse/wheel/extended scancodes) are wired into `lane.rs` and `src/flutter_ffi.rs::main_init`.
+- **Queue Telemetry:** Enqueue/eviction/decode-pop timestamps wired in `src/client/io_loop.rs` and `src/client.rs` reporting real measured enqueue→decode latency.
+- **Partial Branding:** Android `applicationId` updated to `com.valiantzippu.choshidesk` and app label to `ChoshiDesk`.
+
+### Remaining Backlog & Environment Reality Check:
+1. **Android Input Wiring (`src/` + `flutter/android`):** Route Android stylus, multi-touch, and USB-C hub HID events (`OnGenericMotionListener` / `OnKeyListener` / Pointer Capture) into `tablet_lane::send_input`, and cleanly gate upstream RustDesk's duplicate remote input path when the express lane is active.
+2. **Android Native GPU Shader & Low-Latency `MediaCodec` (Phase 3):** Implement `KEY_LOW_LATENCY` `MediaCodec` decoding into an OpenGL ES `SurfaceTexture` with the real-time **CAS (Contrast Adaptive Sharpening) + OLED Contrast + Gamma + Saturation** fragment shader and Flutter platform channel/texture bindings.
+3. **Hardware-ID Monitor Lock & Hybrid Pipeline (Phase 2):** Update `libs/scrap` & `libs/virtual_display` to enumerate/lock displays strictly by PnP Hardware ID (`CHOSHI_VDD_01`) rather than numeric index, wire the adaptive RTT bitrate controller into the encoder, and implement the pen-up/static lossless dirty-rect frame trigger. *(Note: Out-of-tree WDK driver binaries for `IddCx` / `ChoshiAudio` should be cleanly abstracted via traits/FFI boundaries if WDK is absent on the current host).*
+4. **Full Zero-Material Monochrome UI Overhaul (Phase 4):** Replace all remaining `RustDesk` strings (18+ Dart files, tray, installer, icons), bundle `chirufont`, strip Material ripples/FABs/colors across Desktop and Android, and build the 4 monochrome themes + draggable tablet control pill.
+
+---
+
+## IMMEDIATE EXECUTION DIRECTIVE
+1. **First Action:** Read `CHOSHI_DOCS.md` and run a quick environment check (`which flutter clang adb cargo rustc` or Windows equivalents) so you know which toolchains are live on this machine.
+2. **Execute Highest-Leverage Unblocked Work Immediately:**
+   - **If Flutter / Android SDK is present:** Complete **Item #1** (Android stylus/touch/HID capture -> `tablet_lane::send_input` + upstream input gate) and **Item #2** (OpenGL ES CAS shader + `MediaCodec` low-latency surface), then begin **Phase 4** UI overhaul.
+Use code with caution.
+• If only Rust / Host Compiler is present: Unblock libclang if needed, complete the Rust/JNI bridge for Item #1, and implement Item #3 (libs/scrap Hardware-ID monitor locking, adaptive bitrate hook, and lossless static dirty-rect frame trigger) with full unit/integration tests.
+3. Update CHOSHI_DOCS.md before ending your turn. BEGIN NOW.
+
+***
+
+<FollowUp>
+Would you like me to also generate a **specialized sub-prompt** for any single tricky component (such as the **OpenGL ES CAS + OLED Contrast fragment shader** or the **Win32 `IddCx` / `InjectSyntheticPointerInput` C++/Rust FFI layer**)?
+</FollowUp>
+
+Done with everything this host can execute and verify. Here is the state.
+
+What I completed
+
+Android express input is now wired end to end (tablet → desktop), not just the desktop half
+-  crates/choshi-core/src/tablet_lane.rs : added  is_connected() ; the loopback test now asserts the lane reports the connection and clears it on stop.
+-  src/flutter_ffi.rs : added  choshi_tablet_status()  and a 13-argument  choshi_input_send()  (validates the kind, clamps tilt/deltas) that writes a 20-byte record over the lane.
+-  flutter/lib/models/choshi_express_input.dart  (new): polls lane state every 500 ms, converts Flutter pressure (0..1 → 4096), tilt (radians → degrees), button masks, and wheel notches, and emits pen/touch/mouse records.
+-  input_model.dart : while the lane is connected, pen/touch/hub-mouse/wheel events go to the express lane and  sessionSendMouse  is skipped; the touch gesture recognizers are disabled so Windows does not receive a synthesized second pointer stream;  onPointerCancel  releases contacts.
+- Added  flags::ABSOLUTE  so hub mouse packets carry a desktop position instead of fabricated deltas, with  stylus::mouse_move_absolute()  using virtual-desktop-normalized  SendInput , and a separate horizontal-wheel injection.
+- Fixed a real state bug found during review: a wheel-only record used to diff its zero button mask and release a button held during a drag.
+
+Rebranding mechanism
+-  initialize()  now sets  APP_NAME = "ChoshiDesk"  before custom-client config loading, so upstream's translation layer replaces the  RustDesk  token in every language at display time (no 54-file translation churn) and the fork gets its own config/log paths. A signed custom-client config can still override it.
+- Updated the hardcoded desktop window title, Android accessibility/foreground-service strings, and added  NoSplash.splashFactory  to all four themes.
+
+Docs:  CHOSHI_DOCS.md  updated with the new files, wire semantics, app-name decision, regression surface, and the exact next step.
+
+Verification actually run
+
+-  cargo test -p choshi-core  → 25 passed, 0 failed.
+-  cargo check -p choshi-core --target aarch64-linux-android  → clean.
+- FFI probe ( %TEMP%\choshi_ffi_probe ) → clean on host and  aarch64-linux-android .
+-  git diff --check  → clean. No commits made.
+
+Limitations (not passes)
+
+- Flutter/Dart, Android SDK/NDK, adb, and libclang are not installed here, so the Dart/Kotlin changes were not compiled, and the root crate still cannot build ( kcp-sys /libclang). The touch/pen coordinate mapping is therefore unverified on a device.
+- Keyboard input intentionally stays on the control channel (it does not share the video queue); the key record kind remains for a future hub-keyboard mode.
+- Still blocked outside this repo:  CHOSHI_VDD_01 /EDID (inside the signed IddCx driver),  ChoshiAudio  (signed driver/APO), Android  MediaCodec  low-latency + CAS shader, and the full Phase 4 visual overhaul — all need a Flutter/Android/WDK host and real hardware.
+
+
+
+
+so what i need to install
+
+Your AI agent just knocked out a massive milestone—the end-to-end express input pipeline (tablet → desktop) and runtime rebranding are wired up and passing 25/25 unit tests.
+To unlock full compilation, Android APK building, Windows desktop builds, and real-device testing on your Windows machine, install these 5 toolchains:
+
+1. LLVM (libclang) — Unlocks Root Rust Crate Compilation
+
+Your root Cargo.toml fails right now because kcp-sys (and bindgen) cannot find libclang.dll.
+• Install: Download LLVM-18.x.x-win64.exe from the official LLVM GitHub releases (or run winget install LLVM.LLVM in PowerShell).
+• Environment Variable: Set LIBCLANG_PATH to C:\Program Files\LLVM\bin.
+
+2. Visual Studio Build Tools + Windows Driver Kit (WDK) — Unlocks Windows Desktop & Virtual Drivers
+
+Needed for compiling RustDesk's C++/Win32 dependencies, InjectSyntheticPointerInput, and building/signing the IddCx (CHOSHI_VDD_01) and ChoshiAudio drivers.
+• Install: Visual Studio 2022 (Community or Build Tools) with:
+	• Workload: Desktop development with C++
+	• Individual Component: Windows 11 SDK (10.0.22621.0 or newer) + Spectre-mitigated C++ libs (required if compiling WDK drivers)
+• WDK: Install the matching Windows Driver Kit (WDK) for Windows 11 so you can build IddCx (CHOSHI_VDD_01).
+
+3. Flutter SDK + flutter_rust_bridge — Unlocks UI & Dart/Rust FFI
+
+Needed to compile all the Dart UI changes, run the desktop app, and regenerate FFI bindings when you add new functions to src/flutter_ffi.rs.
+• Install: Download the Flutter Windows SDK (match the exact Flutter version pinned in RustDesk's .github/workflows or pubspec.yaml—usually Flutter 3.19 to 3.24 for RustDesk forks) and add flutter\bin to your system PATH.
+• Codegen CLI: Run cargo install flutter_rust_bridge_codegen (match the exact version in Cargo.toml).
+
+4. Android Studio (SDK + NDK + adb) — Unlocks Galaxy Tab S5e APK & USB Transport
+
+Needed to compile the Android APK (com.valiantzippu.choshidesk), the OpenGL ES CAS shader, MediaCodec, and run adb forward.
+• Install: Android Studio -> open SDK Manager:
+	• SDK Platforms: Android 14 (API 34) + Android 11 (API 30, matches Galaxy Tab S5e).
+	• SDK Tools: Android SDK Command-line Tools, Android SDK Platform-Tools (adb), CMake, and NDK (Side by side) (version 25.2.9519653 or 26.x).
+• Environment Variables:
+	• ANDROID_HOME = C:\Users\<YourUser>\AppData\Local\Android\Sdk
+	• ANDROID_NDK_HOME = %ANDROID_HOME%\ndk\<version>
+	• Add %ANDROID_HOME%\platform-tools to PATH (so adb works anywhere).
+• Rust Android Targets: Run:powershell
+rustup target add aarch64-linux-android armv7-linux-androideabi
+Use code with caution.
+
+5. vcpkg (RustDesk's C++ Dependencies) — Unlocks Full Workspace Link
+
+RustDesk relies on vcpkg for libyuv, opus, libvpx, hwcodec, and zstd.
+• Install: Clone vcpkg to C:\vcpkg, run .\bootstrap-vcpkg.bat, and install RustDesk's static triplets:powershell
+vcpkg install libyuv:x64-windows-static opus:x64-windows-static libvpx:x64-windows-static
+Use code with caution.
+(Set VCPKG_ROOT=C:\vcpkg in your environment variables).
+
+Quickest Way to Verify Everything Works
+
+Once installed, open a fresh terminal in your repo and run:
+powershell
+flutter doctor -v
+cargo check --lib
+Use code with caution.
+When both return green, you can immediately build the Android APK, plug in your Galaxy Tab S5e via USB, and test your live adb forward express stylus/touch pipeline on real hardware.
+If you'd like, paste your repo's Cargo.toml (the flutter_rust_bridge version line) and flutter/pubspec.yaml, and I will give you the exact pinned versions and copy-paste PowerShell setup commands so nothing mismatches.
+

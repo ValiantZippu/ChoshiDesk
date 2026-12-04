@@ -1,0 +1,44 @@
+{# Desk diorama — laptop, one cable, tablet and pen, drawn as line art.
+   currentColor keeps it in step with every theme; scripts/hero.js still
+   finds .hero-arch and drifts the ink wrapper for pointer parallax.
+   Parameters (all optional):
+     arch_class  — extra classes, e.g. "is-desk" for the landing hero
+     arch_speed  — parallax intensity multiplier (default 1)
+   Usage: {% set arch_class = "is-desk" %}{% include "partials/hero-arch.html" %} #}
+<div class="hero-arch {{ arch_class | default('') }}" aria-hidden="true" {% if arch_speed and arch_speed != 1 %}data-arch-speed="{{ arch_speed }}"{% endif %}>
+  <div class="hero-arch-ink">
+    <svg class="hero-arch-svg" viewBox="0 0 600 600" fill="none" stroke="currentColor"
+         stroke-linecap="round" stroke-linejoin="round" preserveAspectRatio="xMidYMid meet">
+      <circle cx="330" cy="300" r="205" stroke-width="1.4" opacity="0.12" />
+
+      <path d="M40 470 H560" stroke-width="3" opacity="0.3" />
+
+      <!-- laptop -->
+      <rect x="64" y="180" width="214" height="220" rx="10" stroke-width="3.4" opacity="0.85" />
+      <path d="M44 408 H304" stroke-width="6" opacity="0.85" />
+      <path d="M52 408 L44 468" stroke-width="2.6" opacity="0.35" />
+      <path d="M296 408 L304 468" stroke-width="2.6" opacity="0.35" />
+      <path d="M100 330 C130 250, 170 350, 200 262 C214 222, 234 252, 246 230"
+            stroke-width="4.4" opacity="0.8" />
+      <circle cx="250" cy="204" r="3" fill="currentColor" stroke="none" opacity="0.55" />
+
+      <!-- tablet -->
+      <rect x="368" y="120" width="196" height="300" rx="16" stroke-width="3.4" opacity="0.85" />
+      <path d="M398 340 C420 270, 452 360, 480 282 C492 246, 512 272, 528 250"
+            stroke-width="4.2" opacity="0.8" />
+      <path d="M386 420 L370 468" stroke-width="2.6" opacity="0.35" />
+      <path d="M546 420 L562 468" stroke-width="2.6" opacity="0.35" />
+
+      <!-- the one cable -->
+      <path d="M304 415 C338 450, 352 466, 392 452" stroke-width="3.4" opacity="0.9" />
+      <rect x="294" y="408" width="14" height="12" rx="2.5" stroke-width="2.4" opacity="0.9" />
+      <rect x="382" y="445" width="14" height="12" rx="2.5" stroke-width="2.4" opacity="0.9" />
+
+      <!-- pen on the desk -->
+      <path d="M330 495 H424" stroke-width="5" opacity="0.85" />
+      <path d="M424 495 L440 490" stroke-width="3" opacity="0.7" />
+      <circle cx="442" cy="489.5" r="2" fill="currentColor" stroke="none" opacity="0.7" />
+      <path d="M348 495 V489" stroke-width="2" opacity="0.5" />
+    </svg>
+  </div>
+</div>

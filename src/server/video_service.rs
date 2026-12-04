@@ -461,6 +461,18 @@ fn get_capturer_monitor(
     }
 
     let mut displays = Display::all()?;
+    #[cfg(windows)]
+    let current = {
+        let names: Vec<String> = displays.iter().map(|display| display.name()).collect();
+        let anchored = choshi_core::display_lock::anchored_index(&names, current);
+        if anchored != current {
+            log::info!(
+                "choshi display lock: capture index {current} follows {} to index {anchored}",
+                names[anchored]
+            );
+        }
+        anchored
+    };
     let ndisplay = displays.len();
     if ndisplay <= current {
         bail!(
@@ -953,6 +965,10 @@ fn run(vs: VideoService) -> ResultType<()> {
                         send_counter += 1;
                     }
                 }
+                #[cfg(windows)]
+                if choshi_core::lane::take_sharp_frame_request() {
+                    static_refresh.request_sharp_frame();
+                }
                 static_refresh.try_encode(
                     &yuv,
                     spf,
@@ -1391,7 +1407,7 @@ fn try_broadcast_display_changed(
     }
     if let Some(display) = check_display_changed(
         cap.ndisplay,
-        cap.current,
+        display_idx,
         (cap.origin.0, cap.origin.1, cap.width, cap.height),
     ) {
         log::info!("Display {} changed", display);

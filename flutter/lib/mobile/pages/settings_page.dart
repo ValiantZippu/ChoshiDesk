@@ -12,6 +12,9 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
 import '../../common.dart';
+import '../../common/choshi_links.dart';
+import '../../common/choshi_theme.dart';
+import '../../common/widgets/choshi_suite.dart';
 import '../../common/widgets/dialog.dart';
 import '../../common/widgets/login.dart';
 import '../../consts.dart';
@@ -38,7 +41,7 @@ class SettingsPage extends StatefulWidget implements PageShape {
   State<SettingsPage> createState() => _SettingsState();
 }
 
-const url = 'https://rustdesk.com/';
+const url = ChoshiLinks.website;
 
 enum KeepScreenOn {
   never,
@@ -904,13 +907,9 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
                 showLanguageSettings(gFFI.dialogManager);
               }),
           SettingsTile(
-            title: Text(translate(
-                Theme.of(context).brightness == Brightness.light
-                    ? 'Light Theme'
-                    : 'Dark Theme')),
-            leading: Icon(Theme.of(context).brightness == Brightness.light
-                ? Icons.dark_mode
-                : Icons.light_mode),
+            title: Text(translate(MyTheme.choshiMode.label)),
+            leading: Icon(
+                MyTheme.choshiMode.isDark ? Icons.dark_mode : Icons.light_mode),
             onPressed: (context) {
               showThemeSettings(gFFI.dialogManager);
             },
@@ -1066,7 +1065,7 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
                 title: Text('${translate('Version')}: $version'),
                 value: Padding(
                   padding: EdgeInsets.symmetric(vertical: 8),
-                  child: Text('rustdesk.com',
+                  child: Text('ChoshiDesk',
                       style: TextStyle(
                         decoration: TextDecoration.underline,
                       )),
@@ -1098,8 +1097,7 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
                 leading: Icon(Icons.perm_identity)),
             SettingsTile(
               title: Text(translate("Privacy Statement")),
-              onPressed: (context) =>
-                  launchUrlString('https://rustdesk.com/privacy.html'),
+              onPressed: (context) => launchUrlString(ChoshiLinks.privacy),
               leading: Icon(Icons.privacy_tip),
             )
           ],
@@ -1177,15 +1175,15 @@ void showLanguageSettings(OverlayDialogManager dialogManager) async {
 }
 
 void showThemeSettings(OverlayDialogManager dialogManager) async {
-  var themeMode = MyTheme.getThemeModePreference();
+  var mode = MyTheme.choshiMode;
 
   dialogManager.show((setState, close, context) {
-    setTheme(v) {
-      if (themeMode != v) {
+    setTheme(ChoshiThemeMode? v) {
+      if (v != null && mode != v) {
         setState(() {
-          themeMode = v;
+          mode = v;
         });
-        MyTheme.changeDarkMode(themeMode);
+        MyTheme.changeChoshiMode(mode);
         Future.delayed(Duration(milliseconds: 200), close);
       }
     }
@@ -1193,12 +1191,9 @@ void showThemeSettings(OverlayDialogManager dialogManager) async {
     final isOptFixed = isOptionFixed(kCommConfKeyTheme);
     return CustomAlertDialog(
       content: Column(children: [
-        getRadio(Text(translate('Light')), ThemeMode.light, themeMode,
-            isOptFixed ? null : setTheme),
-        getRadio(Text(translate('Dark')), ThemeMode.dark, themeMode,
-            isOptFixed ? null : setTheme),
-        getRadio(Text(translate('Follow System')), ThemeMode.system, themeMode,
-            isOptFixed ? null : setTheme)
+        for (final m in ChoshiThemeMode.values)
+          getRadio<ChoshiThemeMode>(
+              Text(translate(m.label)), m, mode, isOptFixed ? null : setTheme),
       ]),
     );
   }, backDismiss: true, clickMaskDismiss: true);
@@ -1207,17 +1202,21 @@ void showThemeSettings(OverlayDialogManager dialogManager) async {
 void showAbout(OverlayDialogManager dialogManager) {
   dialogManager.show((setState, close, context) {
     return CustomAlertDialog(
-      title: Text(translate('About RustDesk')),
+      title: Row(children: [
+        const ChoshiBrandMark(size: 22),
+        const SizedBox(width: 8),
+        Text(translate('About RustDesk')),
+      ]),
       content: Wrap(direction: Axis.vertical, spacing: 12, children: [
         Text('Version: $version'),
         InkWell(
             onTap: () async {
-              const url = 'https://rustdesk.com/';
+              const url = ChoshiLinks.website;
               await launchUrl(Uri.parse(url));
             },
             child: Padding(
               padding: EdgeInsets.symmetric(vertical: 8),
-              child: Text('rustdesk.com',
+              child: Text('ChoshiDesk',
                   style: TextStyle(
                     decoration: TextDecoration.underline,
                   )),

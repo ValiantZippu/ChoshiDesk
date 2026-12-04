@@ -1714,6 +1714,8 @@ impl<T: InvokeUiSession> Remote<T> {
                         return true;
                     };
                     if Self::contains_key_frame(&vf) {
+                        #[cfg(target_os = "android")]
+                        choshi_core::tablet_lane::note_frame(false);
                         thread
                             .video_sender
                             .send(MediaData::VideoFrame(Box::new(vf)))
@@ -1721,9 +1723,17 @@ impl<T: InvokeUiSession> Remote<T> {
                     } else {
                         let video_queue = thread.video_queue.read().unwrap();
                         if video_queue.force_push(vf).is_some() {
+                            #[cfg(target_os = "android")]
+                            choshi_core::tablet_lane::note_frame(true);
+                            #[cfg(target_os = "android")]
+                            choshi_core::tablet_lane::note_evicted();
                             drop(video_queue);
                             self.handler.refresh_video(display as _);
                         } else {
+                            #[cfg(target_os = "android")]
+                            choshi_core::tablet_lane::note_frame(false);
+                            #[cfg(target_os = "android")]
+                            choshi_core::tablet_lane::note_queued();
                             thread.video_sender.send(MediaData::VideoQueue).ok();
                         }
                     }

@@ -49,6 +49,11 @@ fn initialize(app_dir: &str, custom_client_config: &str) {
     {
         *config::APP_DIR.write().unwrap() = app_dir.to_owned();
     }
+    // ChoshiDesk is a rebranded build. The translation layer substitutes the
+    // upstream brand token with the app name, and the name also selects the
+    // fork's own config and log directories. A signed custom client config
+    // below can still override it.
+    *hbb_common::config::APP_NAME.write().unwrap() = "ChoshiDesk".to_owned();
     // core_main's load_custom_client does not work for flutter since it is only applied to its load_library in main.c
     if custom_client_config.is_empty() {
         crate::load_custom_client();
@@ -1867,6 +1872,10 @@ pub fn cm_get_clients_length() -> usize {
 pub fn main_init(app_dir: String, custom_client_config: String) {
     initialize(&app_dir, &custom_client_config);
     crate::keyboard::shortcuts::reload_from_config();
+    #[cfg(target_os = "android")]
+    if let Err(err) = choshi_core::tablet_lane::start(Default::default()) {
+        log::warn!("choshi tablet lane did not start: {err}");
+    }
 }
 
 pub fn main_device_id(id: String) {
@@ -3202,5 +3211,218 @@ pub mod server_side {
         if let Err(e) = super::main_set_option(key.to_owned(), value.to_owned()) {
             log::error!("Failed to sync input service state: {}", e);
         }
+    }
+}
+
+/// ChoshiDesk: capabilities of the second-screen engine on this host.
+pub fn choshi_engine_report() -> SyncReturn<String> {
+    SyncReturn(choshi_core::engine_report_json())
+}
+
+/// ChoshiDesk: live USB link inspection (hub IOCTLs, not a numeric guess).
+pub fn choshi_usb_inspect() -> SyncReturn<String> {
+    SyncReturn(choshi_core::usb_inspector::inspect_json())
+}
+
+/// ChoshiDesk: start the dual-lane `adb forward` transport.
+pub fn choshi_adb_start(video_port: u16, input_port: u16, serial: String) -> SyncReturn<String> {
+    let serial = serial.trim();
+    let config = choshi_core::usb_bridge::AdbBridgeConfig {
+        adb_path: None,
+        serial: (!serial.is_empty()).then(|| serial.to_owned()),
+        video_port,
+        input_port,
+    };
+    let status = choshi_core::usb_bridge::start_json(config);
+    // The wired session must keep its tablet display index even if an HDMI or
+    // USB-C monitor is attached later, so the server anchors the current list.
+    choshi_core::display_lock::set_display_anchoring(true);
+    // The lane retries until the tablet listens, so it can start before the
+    // forward is installed. Its USB ceiling is read from the live link.
+    let speed = choshi_core::usb_inspector::inspect()
+        .android
+        .map(|device| device.speed)
+        .unwrap_or(choshi_core::usb_inspector::UsbLinkSpeed::Unknown);
+    if let Err(err) =
+        choshi_core::lane::start(choshi_core::lane::LaneConfig { port: input_port, speed })
+    {
+        log::warn!("choshi express lane did not start: {err}");
+    }
+    SyncReturn(status)
+}
+
+/// ChoshiDesk: stop the transport and drop its forwards.
+pub fn choshi_adb_stop() -> SyncReturn<String> {
+    choshi_core::lane::stop();
+    choshi_core::usb_bridge::stop();
+    choshi_core::display_lock::set_display_anchoring(false);
+    SyncReturn(choshi_core::usb_bridge::status_json())
+}
+
+/// ChoshiDesk: current transport state, polled by the home screen badge.
+pub fn choshi_adb_status() -> SyncReturn<String> {
+    SyncReturn(choshi_core::usb_bridge::status_json())
+}
+
+/// ChoshiDesk: express-lane state and the AIMD encoder target, polled by the
+/// desktop link card.
+pub fn choshi_lane_status() -> SyncReturn<String> {
+    SyncReturn(choshi_core::lane::status_json())
+}
+
+/// ChoshiDesk: inject one synthetic pen contact for wiring verification.
+/// Negative coordinates target the centre of the primary display.
+pub fn choshi_pen_test(
+    x: f64,
+    y: f64,
+    pressure: u16,
+    tilt_x: i32,
+    tilt_y: i32,
+) -> SyncReturn<String> {
+    let (x, y) = if x < 0.0 || y < 0.0 {
+        choshi_core::stylus::primary_display_size()
+            .map(|(w, h)| (w as f64 / 2.0, h as f64 / 2.0))
+            .unwrap_or((0.0, 0.0))
+    } else {
+        (x, y)
+    };
+    let sample = choshi_core::stylus::PenSample {
+        x,
+        y,
+        pressure,
+        tilt_x,
+        tilt_y,
+        hover: false,
+        barrel: false,
+        eraser: false,
+    };
+    let result = choshi_core::stylus::inject_pen(&sample)
+        .and_then(|_| choshi_core::stylus::lift_pen());
+    let payload = match result {
+        Ok(()) => serde_json::json!({"ok": true, "x": x, "y": y}),
+        Err(err) => serde_json::json!({"ok": false, "x": x, "y": y, "error": err.to_string()}),
+    };
+    SyncReturn(payload.to_string())
+}
+
+/// ChoshiDesk: live monitor list with hardware IDs and the resolved lock target.
+pub fn choshi_display_monitors() -> SyncReturn<String> {
+    SyncReturn(choshi_core::display_lock::monitors_json())
+}
+
+/// ChoshiDesk: lock the stream to a PnP hardware ID, falling back to the
+/// native 2560×1600 panel. Returns the resolved monitor (or null).
+pub fn choshi_display_lock(preferred_id: String) -> SyncReturn<String> {
+    let preferred = preferred_id.trim();
+    let preferred = (!preferred.is_empty()).then_some(preferred);
+    let target = choshi_core::display_lock::lock_target(preferred);
+    SyncReturn(
+        serde_json::json!({
+            "preferred_id": preferred.unwrap_or(choshi_core::display_lock::CHOSHI_VDD_ID),
+            "target": target,
+        })
+        .to_string(),
+    )
+}
+
+/// ChoshiDesk: apply a 16:10 mode to a monitor device by name.
+pub fn choshi_display_set_resolution(
+    device_name: String,
+    width: u32,
+    height: u32,
+    refresh_hz: u32,
+) -> SyncReturn<String> {
+    let result = choshi_core::display_lock::set_resolution(
+        &device_name,
+        width,
+        height,
+        refresh_hz,
+    );
+    let payload = match result {
+        Ok(()) => serde_json::json!({
+            "ok": true,
+            "device_name": device_name,
+            "width": width,
+            "height": height,
+            "refresh_hz": refresh_hz,
+        }),
+        Err(err) => serde_json::json!({
+            "ok": false,
+            "device_name": device_name,
+            "error": err.to_string(),
+        }),
+    };
+    SyncReturn(payload.to_string())
+}
+
+/// ChoshiDesk: express-lane state on the tablet, `stopped` on every other host.
+pub fn choshi_tablet_status() -> SyncReturn<String> {
+    #[cfg(target_os = "android")]
+    {
+        SyncReturn(choshi_core::tablet_lane::status_json())
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        SyncReturn(format!(
+            r#"{{"state":"stopped","port":{},"telemetry_frames":0,"connections":0,"last_error":null}}"#,
+            choshi_core::usb_bridge::DEFAULT_INPUT_PORT
+        ))
+    }
+}
+
+/// ChoshiDesk: write one 20-byte express input record to the desktop peer.
+///
+/// `kind` is the wire kind (0 pen, 1 touch, 2 mouse, 3 key) and `buttons`/
+/// `flags` use the bit layouts in `choshi_core::input_lane`. Coordinates for
+/// pen and touch are desktop pixels; mouse deltas are relative. Returns
+/// `false` when no desktop is connected, on a host without the tablet lane,
+/// or on an unknown kind.
+#[allow(clippy::too_many_arguments)]
+pub fn choshi_input_send(
+    kind: u8,
+    flags: u8,
+    pointer_id: u8,
+    buttons: u8,
+    x: u16,
+    y: u16,
+    pressure: u16,
+    tilt_x: i32,
+    tilt_y: i32,
+    delta_x: i32,
+    delta_y: i32,
+    scan_code: u16,
+    timestamp_ms: u16,
+) -> SyncReturn<bool> {
+    #[cfg(target_os = "android")]
+    {
+        use choshi_core::input_lane::{ExpressInputPacket, InputKind};
+        let kind = match InputKind::from_u8(kind) {
+            Some(kind) => kind,
+            None => return SyncReturn(false),
+        };
+        let packet = ExpressInputPacket {
+            kind,
+            flags,
+            pointer_id,
+            buttons,
+            x,
+            y,
+            pressure,
+            tilt_x: tilt_x.clamp(i8::MIN as i32, i8::MAX as i32) as i8,
+            tilt_y: tilt_y.clamp(i8::MIN as i32, i8::MAX as i32) as i8,
+            delta_x: delta_x.clamp(i16::MIN as i32, i16::MAX as i32) as i16,
+            delta_y: delta_y.clamp(i16::MIN as i32, i16::MAX as i32) as i16,
+            scan_code,
+            timestamp_ms,
+        };
+        SyncReturn(choshi_core::tablet_lane::send_input(&packet).unwrap_or(false))
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = (
+            kind, flags, pointer_id, buttons, x, y, pressure, tilt_x, tilt_y, delta_x, delta_y,
+            scan_code, timestamp_ms,
+        );
+        SyncReturn(false)
     }
 }

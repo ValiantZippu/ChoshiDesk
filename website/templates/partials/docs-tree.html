@@ -1,0 +1,119 @@
+{# Unified Documents sidebar — one tree for Documentation, Wiki, Guides,
+   Q&A and Project. Clicking a category name opens that library's home
+   page; the chevron pins it open/closed. Hovering a closed branch peeks
+   its contents (Notion-style). Context: current_url, current_library,
+   docs_tree, wiki_articles, guide_articles, faq_categories, project_tree. #}
+{% set libs = [
+  {'id': 'docs',    'title': 'Documentation', 'icon': 'book',  'home': 'docs/'},
+  {'id': 'faq',     'title': 'Q&A',           'icon': 'help',  'home': 'faq/'},
+  {'id': 'project', 'title': 'Project',       'icon': 'users', 'home': 'about/'},
+] %}
+<nav class="docs-tree" aria-label="Documents categories">
+  <button class="docs-tree-search" type="button" data-docs-search
+          aria-label="Search documents">
+    <svg class="icon" aria-hidden="true"><use href="#icon-search"/></svg>
+    <span>Search documents…</span>
+    <kbd>Ctrl K</kbd>
+  </button>
+  {% for lib in libs %}
+  {% set lib_open = current_library == lib.id or (current_library is not defined and lib.id == 'docs') %}
+  <details class="docs-branch{% if lib_open %} is-open{% endif %}" {% if lib_open %}open{% endif %} data-docs-branch>
+    <summary class="docs-branch-head">
+      <a class="docs-branch-link{% if current_library == lib.id %} is-active{% endif %}"
+         href="{{ basePath }}{{ lib.home }}" data-docs-branch-home
+         aria-label="Open {{ lib.title }} home">
+        <svg class="icon" aria-hidden="true"><use href="#icon-{{ lib.icon }}"/></svg>
+        <span class="docs-branch-name">{{ lib.title }}</span>
+      </a>
+      <button class="docs-branch-toggle" type="button" data-docs-branch-toggle
+              aria-label="{{ 'Collapse' if lib_open else 'Expand' }} {{ lib.title }}"
+              aria-expanded="{{ 'true' if lib_open else 'false' }}">
+        <svg class="icon docs-branch-chevron" aria-hidden="true"><use href="#icon-chevron-right"/></svg>
+      </button>
+    </summary>
+    <div class="docs-branch-body">
+      <div class="docs-branch-body-inner">
+      {% if lib.id == 'docs' %}
+        {% set cur = current_url or '' %}
+        {% for entry in docs_tree or [] %}
+        {% set sec_path = '/docs/' ~ entry.section.id ~ '/' %}
+        {% set sec_active = current_library == 'docs' and (cur == sec_path or cur == 'docs/' ~ entry.section.id ~ '/' or cur.startswith(sec_path) or cur.startswith('docs/' ~ entry.section.id ~ '/')) %}
+        {% set cur_page = entry.pages | selectattr('url', 'equalto', cur) | list %}
+        {% if entry.pages | length > 3 and sec_active %}
+        <details class="docs-link-group{% if sec_active %} is-open{% endif %}" {% if sec_active %}open{% endif %}>
+          <summary class="docs-link docs-link-sub docs-link-group-head{% if sec_active %} is-active{% endif %}">
+            <span>{{ entry.section.title }}</span>
+            <span class="docs-count">{{ entry.pages | length }}</span>
+            <svg class="icon docs-group-chevron" aria-hidden="true"><use href="#icon-chevron-right"/></svg>
+          </summary>
+          <div class="docs-link-group-body">
+            {% for page in entry.pages %}
+            {% set page_active = cur == page.url or cur == page.url.lstrip('/') %}
+            <a class="docs-link docs-link-page{% if page_active %} is-active{% endif %}"
+               href="{{ basePath }}{{ page.url.lstrip('/') }}">
+              <span>{{ page.title }}</span>
+            </a>
+            {% if page_active and page.children and page.children | length > 1 %}
+            <div class="docs-page-children">
+              {% for child in page.children %}
+              <a class="docs-link docs-link-child" href="{{ basePath }}{{ page.url.lstrip('/') }}#{{ child.slug }}"><span>{{ child.title }}</span></a>
+              {% endfor %}
+            </div>
+            {% endif %}
+            {% endfor %}
+          </div>
+        </details>
+        {% else %}
+        <a class="docs-link docs-link-sub{% if sec_active %} is-active{% endif %}"
+           href="{{ basePath }}docs/{{ entry.section.id }}/"
+           title="{{ entry.section.description }}">
+          <span>{{ entry.section.title }}</span>
+          <span class="docs-count">{{ entry.pages | length }}</span>
+        </a>
+        {% if sec_active and cur_page and cur_page[0].children and cur_page[0].children | length > 1 %}
+        <div class="docs-page-children">
+          {% for child in cur_page[0].children %}
+          <a class="docs-link docs-link-child" href="{{ basePath }}{{ cur.lstrip('/') }}#{{ child.slug }}"><span>{{ child.title }}</span></a>
+          {% endfor %}
+        </div>
+        {% endif %}
+        {% endif %}
+        {% endfor %}
+      {% elif lib.id == 'wiki' %}
+        {% for article in wiki_articles or [] %}
+        {% set art_path = '/wiki/' ~ article.slug ~ '/' %}
+        <a class="docs-link docs-link-sub{% if current_library == 'wiki' and (current_url == art_path or current_url == 'wiki/' ~ article.slug ~ '/') %} is-active{% endif %}"
+           href="{{ basePath }}wiki/{{ article.slug }}/">{{ article.title }}</a>
+        {% endfor %}
+      {% elif lib.id == 'guides' %}
+        {% for article in guide_articles or [] %}
+        {% set g_path = '/guides/' ~ article.slug ~ '/' %}
+        <a class="docs-link docs-link-sub{% if current_library == 'guides' and (current_url == g_path or current_url == 'guides/' ~ article.slug ~ '/') %} is-active{% endif %}"
+           href="{{ basePath }}guides/{{ article.slug }}/">{{ article.title }}</a>
+        {% endfor %}
+      {% elif lib.id == 'faq' %}
+        {% if faq_categories %}
+          {% for category, entries in faq_categories.items() %}
+          <a class="docs-link docs-link-sub" href="{{ basePath }}faq/#category-{{ loop.index }}">
+            <span>{{ category }}</span>
+            <span class="docs-count">{{ entries | length }}</span>
+          </a>
+          {% endfor %}
+        {% else %}
+        <a class="docs-link docs-link-sub" href="{{ basePath }}faq/"><span>All questions</span></a>
+        {% endif %}
+      {% else %}
+        {% for item in project_tree or [] %}
+        {% set p_path = '/' ~ item.url.lstrip('/') %}
+        <a class="docs-link docs-link-sub{% if current_library == 'project' and (current_url == p_path or current_url == item.url.lstrip('/')) %} is-active{% endif %}"
+           href="{{ basePath }}{{ item.url.lstrip('/') }}">
+          {% if item.icon %}<svg class="icon" aria-hidden="true"><use href="#icon-{{ item.icon }}"/></svg>{% endif %}
+          <span>{{ item.title }}</span>
+        </a>
+        {% endfor %}
+      {% endif %}
+      </div>
+    </div>
+  </details>
+  {% endfor %}
+</nav>
