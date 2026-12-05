@@ -302,7 +302,7 @@ jobs:
         uses: KyleMayes/install-llvm-action@v2.0.9
         with:
           version: ${{ env.LLVM_VERSION }}
-          arch: ${{ runner.arch }}
+          arch: x64
 
       - name: Install flutter
         uses: subosito/flutter-action@v2
