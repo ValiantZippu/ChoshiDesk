@@ -23,6 +23,18 @@ pub fn get_cur_device_string() -> &'static str {
     }
 }
 
+/// Setup checklist entry point: install the bundled virtual-display driver
+/// without creating a monitor. Returns whether an async install was started.
+pub fn install_driver_for_setup() -> ResultType<bool> {
+    amyuni_idd::install_driver_for_setup()
+}
+
+/// True when the driver is present in the display class, whether or not a
+/// virtual monitor is currently attached.
+pub fn is_driver_installed() -> bool {
+    amyuni_idd::is_driver_installed()
+}
+
 pub fn is_virtual_display_supported() -> bool {
     #[cfg(target_os = "windows")]
     {
@@ -533,6 +545,25 @@ pub mod amyuni_idd {
             unsafe { win_device::install_driver(&inf_path, HARDWARE_ID, &mut reboot_required)? };
         *is_async = false;
         Ok(true)
+    }
+
+    /// Installs the bundled virtual-display driver without plugging a monitor.
+    /// Returns `true` when this call started an asynchronous PnP install.
+    pub fn install_driver_for_setup() -> ResultType<bool> {
+        let mut is_async = false;
+        let started = check_install_driver(&mut is_async)?;
+        if is_async {
+            std::thread::sleep(Duration::from_millis(250));
+        }
+        Ok(started)
+    }
+
+    /// True when the Amyuni display driver is present, even before a monitor
+    /// is plugged in. Used by the setup checklist on every refresh.
+    pub fn is_driver_installed() -> bool {
+        windows::get_display_drivers()
+            .iter()
+            .any(|(name, _)| name == super::AMYUNI_IDD_DEVICE_STRING)
     }
 
     pub fn reset_all() -> ResultType<()> {

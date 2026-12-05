@@ -2146,7 +2146,12 @@ class RustdeskImpl {
   String choshiDisplayMonitors({dynamic hint}) {
     return '{"supported":false,"preferred_id":"CHOSHI_VDD_01",'
         '"panel":{"width":2560,"height":1600},"monitors":[],"target":null,'
-        '"presets":[]}';
+        '"presets":[],"driver_installed":false}';
+  }
+
+  String choshiVirtualDisplayInstall({dynamic hint}) {
+    return '{"ok":false,'
+        '"error":"the virtual display requires the native Windows client"}';
   }
 
   String choshiDisplayLock({required String preferredId, dynamic hint}) {

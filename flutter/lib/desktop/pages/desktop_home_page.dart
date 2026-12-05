@@ -11,6 +11,7 @@ import 'package:flutter_hbb/common/choshi_theme.dart';
 import 'package:flutter_hbb/common/widgets/choshi_suite.dart';
 import 'package:flutter_hbb/common/widgets/custom_password.dart';
 import 'package:flutter_hbb/consts.dart';
+import 'package:flutter_hbb/desktop/choshi/choshi_desktop_shell.dart';
 import 'package:flutter_hbb/desktop/pages/connection_page.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_setting_page.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_tab_page.dart';
@@ -58,6 +59,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   bool _choshiAdbRunning = false;
   bool _choshiBusy = false;
   bool _choshiDisplaySupported = false;
+  bool _choshiDriverInstalled = false;
   int _choshiLaneKbps = 0;
   int _choshiPollTick = 0;
   List<Map<String, dynamic>> _choshiPresets = [];
@@ -83,14 +85,31 @@ class _DesktopHomePageState extends State<DesktopHomePage>
       ));
     }
     return _buildBlock(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          buildChoshiRail(context),
-          if (!_choshiSidebarCollapsed) buildChoshiSidebar(context),
-          const VerticalDivider(width: 1),
-          Expanded(child: buildChoshiWorkspace(context)),
-        ],
+      child: ChoshiDesktopShell(
+        link: ChoshiLinkSnapshot(
+          displaySupported: _choshiDisplaySupported,
+          driverInstalled: _choshiDriverInstalled,
+          usbConnected: _choshiUsbConnected,
+          adbRunning: _choshiAdbRunning,
+          busy: _choshiBusy,
+          serviceStopped: svcStopped.value,
+          usbBadge: _choshiUsbBadge,
+          laneBadge: _choshiLaneBadge,
+          note: _choshiNote,
+          laneKbps: _choshiLaneKbps,
+          target: _choshiTarget,
+          presets: _choshiPresets,
+          localId: gFFI.serverModel.serverId.text,
+        ),
+        remotePage: buildRightPane(context),
+        onRefresh: _choshiRefreshAll,
+        onFindTablet: _choshiDetectUsb,
+        onStartLink: _choshiStartAdb,
+        onStopLink: _choshiStopAdb,
+        onInstallDisplay: _choshiInstallDisplay,
+        onApplyPreset: _choshiApplyPreset,
+        onPen: _choshiPenAt,
+        onOpenSettings: () => DesktopTabPage.onAddSetting(),
       ),
     );
   }
@@ -869,10 +888,12 @@ class _DesktopHomePageState extends State<DesktopHomePage>
               .toList() ??
           const <Map<String, dynamic>>[];
       final supported = data['supported'] == true;
+      final driverInstalled = data['driver_installed'] == true;
       setState(() {
         _choshiTarget = target;
         _choshiPresets = presets;
         _choshiDisplaySupported = supported;
+        _choshiDriverInstalled = driverInstalled;
       });
     } catch (e) {
       debugPrint('choshi display poll: $e');
@@ -956,6 +977,46 @@ class _DesktopHomePageState extends State<DesktopHomePage>
       _choshiPollLane();
       _choshiPollMonitors();
     });
+  }
+
+  void _choshiInstallDisplay() {
+    _choshiRun(() {
+      final data =
+          jsonDecode(bind.choshiVirtualDisplayInstall()) as Map<String, dynamic>;
+      setState(() {
+        _choshiNote = data['ok'] == true
+            ? (data['started'] == true
+                ? 'installing the virtual display'
+                : 'the virtual display is already installed')
+            : 'install failed: ${data['error'] ?? 'unknown'}';
+      });
+      Future.delayed(const Duration(seconds: 3), () {
+        if (mounted) _choshiPollMonitors();
+      });
+    });
+  }
+
+  void _choshiPenAt(
+    double x,
+    double y,
+    int pressure,
+    int tiltX,
+    int tiltY,
+  ) {
+    try {
+      final data = jsonDecode(bind.choshiPenTest(
+        x: x,
+        y: y,
+        pressure: pressure,
+        tiltX: tiltX,
+        tiltY: tiltY,
+      )) as Map<String, dynamic>;
+      if (data['ok'] != true && mounted) {
+        setState(() => _choshiNote = 'pen injection failed');
+      }
+    } catch (e) {
+      if (mounted) setState(() => _choshiNote = 'pen injection failed: $e');
+    }
   }
 
   void _choshiPenTest() {

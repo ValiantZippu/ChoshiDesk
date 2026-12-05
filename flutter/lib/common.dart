@@ -627,12 +627,21 @@ class MyTheme {
       iconTheme: IconThemeData(color: palette.textSecondary),
       primaryIconTheme: IconThemeData(color: palette.textSecondary),
       textTheme: base.textTheme.apply(
+        fontFamily: ChoshiFonts.ui,
+        bodyColor: palette.textPrimary,
+        displayColor: palette.textPrimary,
+      ),
+      primaryTextTheme: base.primaryTextTheme.apply(
+        fontFamily: ChoshiFonts.ui,
         bodyColor: palette.textPrimary,
         displayColor: palette.textPrimary,
       ),
       inputDecorationTheme: base.inputDecorationTheme?.copyWith(
         fillColor: palette.surfaceInteractive,
-        hintStyle: TextStyle(color: palette.textMuted),
+        hintStyle: TextStyle(
+          fontFamily: ChoshiFonts.ui,
+          color: palette.textMuted,
+        ),
       ),
       popupMenuTheme: PopupMenuThemeData(
         color: palette.surface,

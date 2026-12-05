@@ -3307,7 +3307,50 @@ pub fn choshi_pen_test(
 
 /// ChoshiDesk: live monitor list with hardware IDs and the resolved lock target.
 pub fn choshi_display_monitors() -> SyncReturn<String> {
-    SyncReturn(choshi_core::display_lock::monitors_json())
+    let raw = choshi_core::display_lock::monitors_json();
+    #[cfg(target_os = "windows")]
+    {
+        let mut payload = match serde_json::from_str::<serde_json::Value>(&raw) {
+            Ok(value) => value,
+            Err(_) => serde_json::json!({ "supported": false }),
+        };
+        if let Some(object) = payload.as_object_mut() {
+            object.insert(
+                "driver_installed".to_owned(),
+                serde_json::json!(crate::virtual_display_manager::is_driver_installed()),
+            );
+        }
+        return SyncReturn(payload.to_string());
+    }
+    #[cfg(not(target_os = "windows"))]
+    SyncReturn(raw)
+}
+
+/// ChoshiDesk: install the bundled virtual-display driver from the setup
+/// checklist. This never plugs a monitor; the link start does that.
+pub fn choshi_virtual_display_install() -> SyncReturn<String> {
+    #[cfg(target_os = "windows")]
+    {
+        let payload = match crate::virtual_display_manager::install_driver_for_setup() {
+            Ok(started) => serde_json::json!({
+                "ok": true,
+                "started": started,
+            }),
+            Err(err) => serde_json::json!({
+                "ok": false,
+                "error": err.to_string(),
+            }),
+        };
+        SyncReturn(payload.to_string())
+    }
+    #[cfg(not(target_os = "windows"))]
+    SyncReturn(
+        serde_json::json!({
+            "ok": false,
+            "error": "virtual display requires Windows",
+        })
+        .to_string(),
+    )
 }
 
 /// ChoshiDesk: lock the stream to a PnP hardware ID, falling back to the

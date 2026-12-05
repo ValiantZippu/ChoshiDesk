@@ -34,7 +34,7 @@ class ChoshiBrandLockup extends StatelessWidget {
   const ChoshiBrandLockup({
     Key? key,
     this.compact = false,
-    this.subtitle = 'SECOND SCREEN',
+    this.subtitle = 'Second screen',
   }) : super(key: key);
 
   final bool compact;
@@ -53,12 +53,13 @@ class ChoshiBrandLockup extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              'CHOSHIDESK',
+              'ChoshiDesk',
               style: TextStyle(
-                fontFamily: ChoshiFonts.chiru,
+                fontFamily: ChoshiFonts.ui,
                 fontFamilyFallback: ChoshiFonts.fallback,
-                fontSize: compact ? 14 : 17,
-                letterSpacing: 2.4,
+                fontSize: compact ? 14.5 : 18,
+                fontWeight: FontWeight.w600,
+                letterSpacing: -0.2,
                 color: palette.textPrimary,
               ),
             ),
@@ -66,8 +67,9 @@ class ChoshiBrandLockup extends StatelessWidget {
               Text(
                 subtitle!,
                 style: TextStyle(
-                  fontSize: 8,
-                  letterSpacing: 2.1,
+                  fontSize: 9,
+                  fontWeight: FontWeight.w500,
+                  letterSpacing: 1.1,
                   color: palette.textMuted,
                 ),
               ),
@@ -96,10 +98,11 @@ class ChoshiSectionLabel extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontFamily: ChoshiFonts.chiru,
+              fontFamily: ChoshiFonts.ui,
               fontFamilyFallback: ChoshiFonts.fallback,
-              fontSize: 13,
-              letterSpacing: 2.2,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.1,
               color: palette.textPrimary,
             ),
           ),
@@ -158,7 +161,7 @@ class ChoshiCard extends StatelessWidget {
   }
 }
 
-/// Text LED used for telemetry lines. System mono, never Chiru.
+/// Text LED used for telemetry lines. System mono only.
 class ChoshiMonoText extends StatelessWidget {
   const ChoshiMonoText(
     this.text, {
@@ -186,12 +189,8 @@ class ChoshiMonoText extends StatelessWidget {
         fontSize: size,
         height: 1.35,
         letterSpacing: letterSpacing,
-        fontFamily: 'Consolas',
-        fontFamilyFallback: const [
-          'Cascadia Mono',
-          'JetBrains Mono',
-          'monospace',
-        ],
+        fontFamily: ChoshiFonts.mono,
+        fontFamilyFallback: ChoshiFonts.monoFallback,
         color: color ?? palette.textMuted,
       ),
     );

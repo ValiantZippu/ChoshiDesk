@@ -160,10 +160,11 @@ class _ChoshiShaderPanelState extends State<ChoshiShaderPanel> {
                       size: 16, color: palette.textMuted),
                   const SizedBox(width: 4),
                   Text(
-                    '澄視',
+                    'Picture',
                     style: TextStyle(
-                      fontFamily: ChoshiFonts.chiru,
-                      fontSize: 15,
+                      fontFamily: ChoshiFonts.ui,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
                       color: palette.textPrimary,
                     ),
                   ),

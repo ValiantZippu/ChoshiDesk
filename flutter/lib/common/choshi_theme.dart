@@ -219,12 +219,25 @@ class ChoshiPalette extends ThemeExtension<ChoshiPalette> {
   }
 }
 
-/// Chiru is the identity face. It carries Latin, kana and kanji, but ships
-/// empty 1em placeholders for `· – — − ◐ ✓ •`; Flutter has no unicode-range
-/// split, so it is applied to display text only, never to prose or labels.
+/// One UI face across Windows and Android. The display face was removed from
+/// the v0.2 shell: headings, labels and prose all use the platform sans, while
+/// telemetry and numbers use the system mono face.
 class ChoshiFonts {
   ChoshiFonts._();
 
-  static const chiru = 'Chiru';
-  static const fallback = <String>['Yu Gothic', 'Hiragino Sans', 'Meiryo'];
+  static const ui = 'Segoe UI';
+  static const display = 'Segoe UI';
+  static const mono = 'Consolas';
+  static const fallback = <String>[
+    'Inter',
+    'Roboto',
+    'Helvetica Neue',
+    'Arial',
+  ];
+  static const monoFallback = <String>[
+    'Cascadia Mono',
+    'JetBrains Mono',
+    'Roboto Mono',
+    'monospace',
+  ];
 }

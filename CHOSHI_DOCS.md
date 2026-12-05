@@ -859,6 +859,57 @@ GitHub Release`. The release is
 `choshi-generated-bridge.zip` (83,224 bytes). The downloaded APK's
 `lib/arm64-v8a/librustdesk.so` is `ELF64 little-endian AArch64`.
 
+## Milestone 7 — v0.2 in progress (uncommitted)
+
+Work in the tree at the time of this audit. Nothing here is committed or in a
+release; the v0.1.0 tag and its assets are untouched.
+
+### Typography and theme
+
+- `ChoshiFonts` no longer exposes `chiru`; the app ships one sans face
+  (`Segoe UI` with `Inter`/`Roboto` fallbacks) and a mono face for telemetry.
+  `Chiru` was removed from `flutter/pubspec.yaml` fonts.
+- `MyTheme` applies `ChoshiFonts.ui` to `textTheme` and `primaryTextTheme`.
+- `ChoshiBrandLockup` / `ChoshiSectionLabel` lost the wide letter-spacing and
+  now read as normal sans headings.
+
+### Desktop shell
+
+- `flutter/lib/desktop/choshi/choshi_desktop_shell.dart` (new, ~122 KB) is a
+  self-contained shell: 64 px rail, 252 px sidebar, Ctrl+K palette, Home /
+  Displays / Pen / Setup / Remote / Settings canvases, a read-only screen
+  layout map, and a pen test pad.
+- `desktop_home_page.dart` renders it for non-incoming sessions and keeps
+  `buildRightPane` behind the Remote section, so the upstream connection page
+  is untouched. Incoming-only sessions keep the old layout.
+- Two callbacks the shell referenced (`_choshiInstallDisplay`, `_choshiPenAt`)
+  were missing and are now implemented.
+
+### Engine hooks
+
+- `virtual_display_manager::install_driver_for_setup()` installs the bundled
+  driver without plugging a monitor; `is_driver_installed()` reports driver
+  presence for the setup checklist.
+- `choshi_display_monitors()` appends `driver_installed` to the payload.
+- `choshi_virtual_display_install()` is the new setup-checklist entry point and
+  is stubbed on the web bridge.
+
+### Known gaps in this state
+
+- `cargo test -p choshi-core` passes (40 tests). Rust `src/` changes and the
+  Flutter UI are inspection-only: `cargo check --lib` needs `VCPKG_ROOT` and
+  `flutter analyze` needs the generated bridge.
+- The shell is still single-device. `usb_bridge`, `lane` and `tablet_lane` hold
+  process-global state, ports are fixed at 7001/7002, and `display_lock` only
+  knows the three 16:10 presets. Multi-device needs per-device sessions first.
+- The tablet never reports its native resolution, DPI or rotation, so
+  "match any screen" has no data source yet.
+- Branding: the Windows binary is still `rustdesk.exe`, ~47 visible
+  `RustDesk` strings remain in `flutter/lib`, and the shell still shows
+  technical copy (ADB forwarding, 2560 x 1600) in two places.
+- No reverse-engineering artifacts exist; `reference/REPORT/` has not been
+  created (the reference binaries live in the sibling `..\reference`).
+
 ## Next step
 
 1. **Install from the v0.1.0 release.** Download
@@ -894,3 +945,14 @@ GitHub Release`. The release is
    with `python build.py` after any content change.
 7. `ChoshiAudio` virtual render endpoint (48 kHz stereo Opus, video clock)
    remains outside this repo until a signed driver/APO exists.
+8. **v0.2 universal multi-device work, in dependency order.**
+   1. Engine: make `usb_bridge`, `lane` and `tablet_lane` per-device (keyed by
+      ADB serial, allocated port pair per device) instead of process globals.
+   2. Engine: read the tablet panel metrics at link start (width, height, DPI,
+      rotation) and size the virtual display from them; add a rotation watch.
+   3. Engine: give each device its own virtual-display instance and lock
+      target instead of one `CHOSHI_VDD_01`.
+   4. UI: replace the single-tablet sidebar entries with the device list plus a
+      draggable arrangement canvas, and feed per-device presets/controls.
+   5. Then the brand purge (binary name, strings, installer, tray/About) and the
+      Android shell, which depend on the v0.2 layout being final.

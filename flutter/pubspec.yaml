@@ -159,9 +159,6 @@ flutter:
     - assets/
 
   fonts:
-    - family: Chiru
-      fonts:
-        - asset: assets/chirufont.ttf
     - family: GestureIcons
       fonts:
         - asset: assets/gestures.ttf
