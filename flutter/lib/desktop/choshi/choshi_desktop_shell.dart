@@ -766,7 +766,7 @@ class _ChoshiDesktopShellState extends State<ChoshiDesktopShell> {
             ? link.resolutionLabel
             : link.driverInstalled
                 ? 'The driver is installed. The display is added when the link starts.'
-                : 'Adds a private 2560 x 1600 screen to Windows.';
+                : 'Adds a private screen for the tablet to Windows.';
     final tabletStatus = link.usbConnected ? 'Tablet found' : 'Waiting';
     final tabletDetail = link.usbConnected
         ? link.usbSummary
@@ -1839,8 +1839,8 @@ class _ChoshiDesktopShellState extends State<ChoshiDesktopShell> {
               Text(
                 link.displaySupported
                     ? 'The display is created by Windows and stays private to '
-                        'this PC. It matches the tablet panel at 2560 x 1600 and '
-                        'is replaced when the link starts.'
+                        'this PC. It matches the tablet panel and is replaced '
+                        'when the link starts.'
                     : 'The virtual display requires Windows 10 version 2004 or '
                         'newer. Remote desktop and file transfer still work on '
                         'this PC.',
@@ -2048,8 +2048,8 @@ class _ChoshiDesktopShellState extends State<ChoshiDesktopShell> {
               _InfoRow(
                 icon: Icons.usb,
                 title: 'MTP still works',
-                detail: 'ChoshiDesk uses ADB forwarding, not USB screen '
-                    'capture, so file transfer and charging stay available.',
+                detail: 'File transfer and charging keep working while the '
+                    'screen is shared.',
               ),
               const SizedBox(height: 12),
               _InfoRow(

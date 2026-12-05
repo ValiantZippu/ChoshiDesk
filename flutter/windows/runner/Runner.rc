@@ -92,9 +92,9 @@ BEGIN
             VALUE "CompanyName", "ChoshiDesk contributors" "\0"
             VALUE "FileDescription", "ChoshiDesk Second Screen" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "rustdesk" "\0"
+            VALUE "InternalName", "ChoshiDesk" "\0"
             VALUE "LegalCopyright", "Copyright © 2026 ChoshiDesk contributors. Portions © Purslane Tech Pte. Ltd. AGPL-3.0." "\0"
-            VALUE "OriginalFilename", "rustdesk.exe" "\0"
+            VALUE "OriginalFilename", "ChoshiDesk.exe" "\0"
             VALUE "ProductName", "ChoshiDesk" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END

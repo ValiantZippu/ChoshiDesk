@@ -131,7 +131,7 @@ Status legend: ✅ implemented · 🚧 partial / awaiting device verification ·
 
 | Platform | Package | Where |
 |---|---|---|
-| Windows | `ChoshiDesk-windows-x64-portable.zip` — unzip, run `rustdesk.exe` in place | [releases](https://github.com/ValiantZippu/ChoshiDesk/releases) |
+| Windows | `ChoshiDesk-windows-x64-portable.zip` — unzip, run `ChoshiDesk.exe` in place | [releases](https://github.com/ValiantZippu/ChoshiDesk/releases) |
 | Android | `ChoshiDesk-android-arm64.apk` — `adb install` on the tablet | [releases](https://github.com/ValiantZippu/ChoshiDesk/releases) |
 | Developers | `choshi-generated-bridge.zip` — `flutter_rust_bridge` output for this build | [releases](https://github.com/ValiantZippu/ChoshiDesk/releases) |
 

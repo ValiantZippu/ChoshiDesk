@@ -894,6 +894,23 @@ release; the v0.1.0 tag and its assets are untouched.
 - `choshi_virtual_display_install()` is the new setup-checklist entry point and
   is stubbed on the web bridge.
 
+### Brand purge (v0.2 slice B)
+
+- The Windows runner is `ChoshiDesk.exe`: `BINARY_NAME` in
+  `flutter/windows/CMakeLists.txt`, `InternalName`/`OriginalFilename` in
+  `Runner.rc`, the portable-packer entry point in `build.py`, and the CI
+  artifact check and release note in `build-choshi.yml` all agree.
+- Localized product names need no per-language edit: `src/lang.rs` already
+  rewrites the `RustDesk` token in every translation value with
+  `get_app_name()`, which is `ChoshiDesk` (set in `flutter_ffi.rs`). The
+  language files stay upstream, so translation updates merge cleanly.
+- `README.md` names `ChoshiDesk.exe`; the website declares version 0.2.0.
+- Removed the two surviving jargon strings from the shell (ADB forwarding,
+  hardcoded 2560 x 1600).
+- Left internal on purpose: crate/`librustdesk.so`/JNI/driver symbols,
+  `RustDeskIddDriver`, the MSI/WiX installer sources and the Linux package
+  metadata, none of which ship in the Windows portable/APK artifacts.
+
 ### Known gaps in this state
 
 - `cargo test -p choshi-core` passes (40 tests). Rust `src/` changes and the
@@ -904,9 +921,9 @@ release; the v0.1.0 tag and its assets are untouched.
   knows the three 16:10 presets. Multi-device needs per-device sessions first.
 - The tablet never reports its native resolution, DPI or rotation, so
   "match any screen" has no data source yet.
-- Branding: the Windows binary is still `rustdesk.exe`, ~47 visible
-  `RustDesk` strings remain in `flutter/lib`, and the shell still shows
-  technical copy (ADB forwarding, 2560 x 1600) in two places.
+- Branding: the Windows binary, README, release notes and shell copy are
+  ChoshiDesk; the MSI/WiX sources and Linux packaging still carry the upstream
+  name because they are not part of the shipped artifacts.
 - No reverse-engineering artifacts exist; `reference/REPORT/` has not been
   created (the reference binaries live in the sibling `..\reference`).
 
