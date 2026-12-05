@@ -819,19 +819,43 @@ remains valid on the 1.75 build pin. `README.md` was upgraded to the suite's
 badge/feature-matrix layout with the same Downloads table and licence/upstream
 attribution as Kaiteyo.
 
-**Verification.** `cargo test -p choshi-core --locked` → 40 passed (Windows
-host). `python` + `yaml.safe_load` parses both top-level workflow files;
-`git diff --check` is clean. The engine zip hash was checked with `certutil`
-and matches the workflow constant. The GitHub-side runs are recorded below
-once observed; local Flutter analysis remains limited to the errors recorded
-in Milestone 4 because the bridge artifact is produced by CI.
+**Getting to green.** Four defects stayed hidden until the first rerun:
+`generated_bridge.dart` needed the Rust toolchain's `rustfmt` component; the
+bridge packaging copied the macOS and iOS `bridge_generated.h` into the same
+directory, so they now go to `macos/` and `ios/` subdirectories; the LLVM
+installer received `runner.arch` (`X64`) and now receives `arch: x64`; and the
+cached Flutter SDK kept the 3.24.5 dropdown patch between runs, so the patch
+step runs `git checkout -- .../dropdown_menu.dart` before `git apply`. Android
+then needed three more fixes: `gcc-multilib`, `g++-multilib` and `libc6-dev`
+for `hwcodec`'s 32-bit headers; `BINDGEN_EXTRA_CLANG_ARGS` pointing at the
+NDK r28 sysroot so `kcp-sys` stops reading `/usr/include/bits/floatn.h`; and
+`memoffset::offset_of!` in `choshi-core`, because `std::mem::offset_of!` is
+still unstable on the pinned Rust 1.75.
+
+**Verification.** The green master run is `ChoshiDesk Build & Release`
+`47493803645` (commit `f4952df6c`): `generated_bridge.dart`, `Windows x64
+release` and `Android release APK (arm64-v8a)` all **success**; `Publish GitHub
+Release` is skipped on `master` by design. `ChoshiDesk Core CI` `47493803743`
+also passed. The artifacts are real: the APK is 32,773,655 bytes and its
+`lib/arm64-v8a/librustdesk.so` is `ELF64 little-endian AArch64`; the Windows
+zip is 36,744,661 bytes with `rustdesk.exe`, `librustdesk.dll` and every
+Flutter/plugin DLL; the bridge zip is 83,224 bytes and keeps the macOS and iOS
+headers apart. `cargo test -p choshi-core --locked` → 40 passed on this
+Windows host, and `cargo check -p choshi-core --target
+x86_64-unknown-linux-gnu` passed before the Rust 1.75 Android compile in CI.
+The engine zip hash was checked with `certutil`
+(`ec8cabf36ee4ff24c8d98de25b00e70781eb03876265aee84d0fe554a110036e`) and
+matches the workflow. `python` + `yaml.safe_load` parses both top-level
+workflow files; `git diff --check` is clean. Local Flutter analysis remains
+limited to the errors recorded in Milestone 4 because the bridge artifact is
+produced by CI.
 
 ## Next step
 
-1. **Watch the first `ChoshiDesk Build & Release` run on `master`**, then install
-   the APK on the S5e and the portable Windows tree on this host. Push
-   `2026.12.05-release-v0.1.0` only after that run is green, so the tag publishes
-   the same verified commit.
+1. **Publish the initial release.** The code run is green; the annotated tag
+   `2026.12.05-release-v0.1.0` is pushed after this log is committed. Its tag run
+   rebuilds the same tree and publishes the three assets. Install the APK on the
+   S5e and the portable Windows tree on this host from that release.
 2. **Device test Step 1 on the S5e.** Hardware keyboard through the USB-C hub:
    letters/digits, modifiers on both sides, arrows/Insert/Delete, F1-F12,
    autorepeat (must not multiply), Japanese/US layout differences, and unplug

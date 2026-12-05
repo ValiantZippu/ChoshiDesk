@@ -90,7 +90,7 @@ Status legend: ✅ implemented · 🚧 partial / awaiting device verification ·
 | `澄視 SECOND SCREEN` home | ✅ | USB / Wi-Fi hero cards, 16:10 telemetry, monochrome remote-ID field |
 | Draggable control pill | ✅ | Auto-hiding overlay, five shader sliders, Pen/Touch and Virtual/Hub keyboard switches |
 | Express input writer | ✅ | Pen, raw multi-touch, absolute mouse, wheel and hub-key records |
-| arm64-v8a release APK | 🚧 | Built by `ChoshiDesk Build & Release`; first artifact pending |
+| arm64-v8a release APK | ✅ | Built by `ChoshiDesk Build & Release`; v0.1.0 artifact on Releases |
 
 ### Preserved Remote Desktop Core
 
