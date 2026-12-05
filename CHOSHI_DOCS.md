@@ -761,10 +761,77 @@ the exe out of the tree.
 permission grant matches the documented caller/callee rule, and every guarded
 job is still reachable on `rustdesk/rustdesk`.
 
+## Milestone 6 — green CI and date-stamped releases
+
+**The first pipeline failures.** `Build ChoshiDesk #1` (run `47462801647`)
+passed the `choshi-core` job (40/40) and then died in `generated_bridge.dart` at
+*Install flutter rust bridge deps*: `flutter pub get --enforce-lockfile` exited
+65 with *Unable to satisfy `pubspec.yaml` using `pubspec.lock`*. The committed
+lock had been resolved by Flutter 3.50.1, while every build job pins Flutter
+3.24.5; the resolver wanted 17 changes, including the SDK-pinned
+`characters 1.3.0`, `collection 1.18.0`, `meta 1.15.0` and `clock 1.1.1`.
+Android and Windows were skipped.
+
+`Full Flutter CI #2` (run `47462801673`) failed in both retired bridge matrix
+entries: the 3.22.3 entry could not apply
+`flutter_3.22_bridge_pubspec.lock.diff`, and the 3.44.9 entry could not apply
+`apply_flutter_3.44_source_patches.sh`, because both patches still expect the
+old lock. The i686 Windows job also failed; the x64 and ARM64
+`build-RustDeskTempTopMostWindow` jobs passed. All upstream-only workflow files
+now live in `.github/workflows/upstream/`, which GitHub does not discover.
+`ci.yml` remains at the top level (renamed **ChoshiDesk Core CI**) for the Rust
+workspace tests; `build-choshi.yml` is the only Flutter/desktop/android
+pipeline that runs.
+
+**Lockfile repair.** `flutter/pubspec.lock` is now the Flutter 3.24.5
+resolution: `sdks: dart >=3.5.0 <4.0.0`, `flutter >=3.24.0`,
+`flutter_rust_bridge 1.80.1`, `freezed 2.5.7`, `analyzer 6.7.0`, and the SDK
+pins above. That is the file `flutter pub get --enforce-lockfile` is verified
+against in all three build jobs.
+
+**Release pipeline.** `.github/workflows/build-choshi.yml` is now **ChoshiDesk
+Build & Release**. It still runs on every push to `master`, and adds
+`workflow_dispatch` inputs (`release_tag`, `create_release`) plus tag pushes
+matching `*-release-v*`. The `release` job needs the bridge, APK and Windows
+jobs, receives `contents: write`, validates the tag with
+`^[0-9]{4}\.[0-9]{2}\.[0-9]{2}-release-v[0-9]+\.[0-9]+\.[0-9]+$`, and uses
+`softprops/action-gh-release@v2` to publish:
+
+- `ChoshiDesk-windows-x64-portable.zip` — the portable Windows x64 tree,
+- `ChoshiDesk-android-arm64.apk` — the arm64-v8a APK,
+- `choshi-generated-bridge.zip` — the generated bridge for this build.
+
+Release notes list the 2560×1600 16:10 `CHOSHI_VDD_01` EDID, the dual
+USB 2.0/3.1 lanes, Windows Ink 4096 pressure/±90° tilt, and the GLES 3.0
+CAS/OLED shader. The first tag is `2026.12.05-release-v0.1.0`; the convention is
+`YYYY.MM.DD-release-vX.Y.Z`. Tag pushes build the same commit again and publish
+the release only when all three jobs are green.
+
+**Build hardening.** The workflow pins Rust 1.75 with the same
+`dtolnay/rust-toolchain` commit as upstream (the engine, bridge, Android and
+Windows jobs all use it), keeps Flutter 3.24.5, verifies the custom Windows
+engine zip's SHA-256 (`ec8cabf36ee4ff24c8d98de25b00e70781eb03876265aee84d0fe554a110036e`),
+and packages the runner tree itself instead of uploading a loose folder.
+`crates/choshi-core/src/usb_inspector.rs` now reads the packed
+`SP_DEVICE_INTERFACE_DETAIL_DATA_W::DevicePath` through `std::ptr::addr_of!`
+instead of forming a reference to it; this is required by current rustc and
+remains valid on the 1.75 build pin. `README.md` was upgraded to the suite's
+badge/feature-matrix layout with the same Downloads table and licence/upstream
+attribution as Kaiteyo.
+
+**Verification.** `cargo test -p choshi-core --locked` → 40 passed (Windows
+host). `python` + `yaml.safe_load` parses both top-level workflow files;
+`git diff --check` is clean. The engine zip hash was checked with `certutil`
+and matches the workflow constant. The GitHub-side runs are recorded below
+once observed; local Flutter analysis remains limited to the errors recorded
+in Milestone 4 because the bridge artifact is produced by CI.
+
 ## Next step
 
-1. **Watch the first `Build ChoshiDesk` run**, then install the APK on the S5e
-   and the Windows tree on this host; the workflow itself has not executed yet.
+1. **Watch the first `ChoshiDesk Build & Release` run on `master`**, then install
+   the APK on the S5e and the portable Windows tree on this host. Push
+   `2026.12.05-release-v0.1.0` only after that run is green, so the tag publishes
+   the same verified commit.
 2. **Device test Step 1 on the S5e.** Hardware keyboard through the USB-C hub:
    letters/digits, modifiers on both sides, arrows/Insert/Delete, F1-F12,
    autorepeat (must not multiply), Japanese/US layout differences, and unplug

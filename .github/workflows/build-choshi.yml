@@ -1,17 +1,33 @@
-# Dedicated ChoshiDesk build pipeline.
+# Dedicated ChoshiDesk build & release pipeline.
 #
-# The upstream RustDesk pipeline in flutter-build.yml targets the platforms the
-# fork does not ship (iOS/macOS/Linux/RISC-V) and needs upstream signing keys,
-# so the fork builds here instead: the engine tests, the generated bridge, an
-# arm64 release APK and a Windows x64 release tree.
+# The upstream RustDesk pipeline targets platforms the fork does not ship
+# (iOS/macOS/Linux/RISC-V) and needs upstream signing keys, so the fork builds
+# here instead: the engine tests, the generated bridge, an arm64 release APK
+# and a Windows x64 portable build.
+#
+# Release tags use the suite convention `YYYY.MM.DD-release-vX.Y.Z`. Pushing
+# such a tag (or dispatching with `create_release`) publishes the three
+# artifacts on a GitHub Release.
 
-name: Build ChoshiDesk
+name: ChoshiDesk Build & Release
 
 on:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Tag to publish, e.g. 2026.12.05-release-v0.1.0 (empty = build only)"
+        required: false
+        type: string
+      create_release:
+        description: "Publish a GitHub Release from this build"
+        required: false
+        type: boolean
+        default: false
   push:
     branches:
       - master
+    tags:
+      - "*-release-v*"
 
 permissions:
   contents: read
@@ -106,6 +122,14 @@ jobs:
           ~/.cargo/bin/flutter_rust_bridge_codegen --rust-input ./src/flutter_ffi.rs --dart-output ./flutter/lib/generated_bridge.dart --c-output ./flutter/macos/Runner/bridge_generated.h
           cp ./flutter/macos/Runner/bridge_generated.h ./flutter/ios/Runner/bridge_generated.h
 
+      - name: Package the generated bridge
+        run: |
+          mkdir -p choshi-generated-bridge
+          cp ./src/bridge_generated.rs ./src/bridge_generated.io.rs ./flutter/lib/generated_bridge.dart \
+            ./flutter/lib/generated_bridge.freezed.dart ./flutter/macos/Runner/bridge_generated.h \
+            ./flutter/ios/Runner/bridge_generated.h choshi-generated-bridge/
+          zip -r choshi-generated-bridge.zip choshi-generated-bridge
+
       - name: Upload generated bridge
         uses: actions/upload-artifact@v4
         with:
@@ -118,6 +142,13 @@ jobs:
             ./flutter/lib/generated_bridge.freezed.dart
             ./flutter/macos/Runner/bridge_generated.h
             ./flutter/ios/Runner/bridge_generated.h
+
+      - name: Upload zipped bridge
+        uses: actions/upload-artifact@v4
+        with:
+          name: choshi-generated-bridge
+          if-no-files-found: error
+          path: choshi-generated-bridge.zip
 
   android-arm64:
     name: Android release APK (arm64-v8a)
@@ -168,6 +199,11 @@ jobs:
           channel: "stable"
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
+
+      - name: Patch flutter
+        run: |
+          cd $(dirname $(dirname $(which flutter)))
+          git apply ${{ github.workspace }}/.github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff
 
       - name: Get Flutter packages (lockfile enforced)
         working-directory: flutter
@@ -273,6 +309,28 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
 
+      # The desktop client is built against RustDesk's patched Windows engine
+      # (window/texture fixes), as upstream does.
+      - name: Replace engine with the custom flutter engine
+        shell: pwsh
+        run: |
+          flutter doctor -v
+          flutter precache --windows
+          Invoke-WebRequest -Uri https://github.com/rustdesk/engine/releases/download/main/windows-x64-release.zip -OutFile windows-x64-release.zip
+          if ((Get-FileHash windows-x64-release.zip -Algorithm SHA256).Hash -ne 'ec8cabf36ee4ff24c8d98de25b00e70781eb03876265aee84d0fe554a110036e') { throw 'windows-x64-release.zip: SHA-256 mismatch' }
+          Expand-Archive -Path windows-x64-release.zip -DestinationPath windows-x64-release-engine
+          $flutterRoot = Split-Path (Split-Path (Get-Command flutter).Source)
+          $engineDir = Join-Path $flutterRoot 'bin\cache\artifacts\engine\windows-x64-release'
+          New-Item -ItemType Directory -Force $engineDir | Out-Null
+          Copy-Item -Force -Recurse windows-x64-release-engine\* $engineDir
+
+      - name: Patch flutter
+        shell: bash
+        run: |
+          cp .github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff $(dirname $(dirname $(which flutter)))
+          cd $(dirname $(dirname $(which flutter)))
+          git apply flutter_3.24.4_dropdown_menu_enableFilter.diff
+
       - name: Get Flutter packages (lockfile enforced)
         working-directory: flutter
         run: flutter pub get --enforce-lockfile
@@ -304,10 +362,86 @@ jobs:
         shell: bash
         run: |
           python build.py --portable --flutter --skip-portable-pack --hwcodec --vram
+          test -f flutter/build/windows/x64/runner/Release/rustdesk.exe || {
+            echo "::error::rustdesk.exe was not produced"
+            find flutter/build/windows -maxdepth 4 -type d
+            exit 1
+          }
+
+      - name: Package portable tree
+        shell: pwsh
+        run: |
+          Compress-Archive -Path flutter/build/windows/x64/runner/Release/* -DestinationPath ChoshiDesk-windows-x64-portable.zip -CompressionLevel Optimal
 
       - name: Upload windows release tree
         uses: actions/upload-artifact@v4
         with:
           name: ChoshiDesk-windows-x64
           if-no-files-found: error
-          path: flutter/build/windows/x64/runner/Release
+          path: ChoshiDesk-windows-x64-portable.zip
+
+  release:
+    name: Publish GitHub Release
+    needs: [bridge, android-arm64, windows-x64]
+    if: startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.create_release)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Resolve the release tag
+        id: tag
+        env:
+          INPUT_TAG: ${{ inputs.release_tag }}
+        run: |
+          tag="${INPUT_TAG:-${GITHUB_REF_NAME}}"
+          if [[ ! "$tag" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}-release-v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::'$tag' is not a YYYY.MM.DD-release-vX.Y.Z tag"
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Download the build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+
+      - name: Publish the release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.tag.outputs.tag }}
+          name: ChoshiDesk ${{ steps.tag.outputs.tag }}
+          fail_on_unmatched_files: true
+          body: |
+            ChoshiDesk (澄視デスク) — wired and wireless second screen for Windows + Android.
+
+            **Downloads**
+
+            | Platform | File |
+            |---|---|
+            | Windows x64 | `ChoshiDesk-windows-x64-portable.zip` — unzip and run `rustdesk.exe` in place |
+            | Android arm64-v8a | `ChoshiDesk-android-arm64.apk` — `adb install` on the tablet |
+            | Developers | `choshi-generated-bridge.zip` — `flutter_rust_bridge` output for this build |
+
+            **What is in this build**
+
+            - 2560×1600 16:10 virtual display (`CHOSHI_VDD_01` EDID), locked by PnP
+              hardware ID instead of a fragile monitor index
+            - Dual-lane USB transport over `adb forward`: `tcp:7001` video/audio and a
+              `TCP_NODELAY` `tcp:7002` express lane for input and telemetry, auto-ranged
+              between USB 2.0 and USB 3.1 from the hub's reported link speed
+            - Windows Ink: 4096-level pen pressure with ±90° tilt, hover, barrel and
+              eraser, 10-point touch and hub mouse/keyboard passthrough
+            - GLES 3.0 CAS + OLED contrast/black-floor/gamma/saturation pass on the
+              tablet, driven live from the control pill
+            - Four monochrome themes, no Material chrome; RustDesk's encrypted remote
+              desktop, file transfer, TCP tunneling and OIDC remain intact
+
+            Windows builds are unsigned and Android uses the debug signing config:
+            install with a local trust decision, they are not store-ready packages.
+
+            AGPL-3.0. Contains code from RustDesk; see `LICENCE` and the website
+            Credits page for attribution.
+          files: |
+            release-assets/ChoshiDesk-windows-x64/ChoshiDesk-windows-x64-portable.zip
+            release-assets/ChoshiDesk-android-arm64/ChoshiDesk-android-arm64.apk
+            release-assets/choshi-generated-bridge/choshi-generated-bridge.zip

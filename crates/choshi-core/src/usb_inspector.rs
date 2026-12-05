@@ -286,7 +286,9 @@ mod windows_impl {
                 {
                     continue;
                 }
-                let path_ptr = (*detail).DevicePath.as_ptr();
+                // `SP_DEVICE_INTERFACE_DETAIL_DATA_W` is packed, so taking a
+                // reference to `DevicePath` is UB; address it as a raw pointer.
+                let path_ptr = std::ptr::addr_of!((*detail).DevicePath) as *const u16;
                 let mut len = 0usize;
                 while *path_ptr.add(len) != 0 {
                     len += 1;

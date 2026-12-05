@@ -1,15 +1,110 @@
-<p align="center">
-  <img src="res/choshi_logo.svg" alt="ChoshiDesk 澄視デスク" width="360"><br>
-  <b>Your tablet, wired to your desk.</b>
-</p>
+<div align="center">
 
-ChoshiDesk (澄視デスク) turns an Android tablet into a wired, pen-accurate second
-screen for Windows. One USB-C cable carries the pixels, the audio, the stylus
-and the keyboard; no account, no relay and no cloud sit between the tablet and
-the PC.
+  <img src="res/choshi_logo.svg" height="120" style="border-radius: 20px;">
 
-It is a cleanroom AGPL-3.0 fork of RustDesk, so the encrypted remote-desktop
-path is still there — but the product is built around the cable.
+  # ChoshiDesk (澄視デスク)
+
+  **Your tablet, wired to your desk.**
+
+  A pen-accurate, wired second screen for Windows — one USB-C cable carries the
+  pixels, the audio, the stylus and the keyboard. No account, no relay, no cloud.
+
+  ![Version](https://img.shields.io/badge/version-v0.1.0-blue?style=for-the-badge&labelColor=000000&color=EDEDED)
+  ![License](https://img.shields.io/badge/license-AGPL--3.0-green?style=for-the-badge&labelColor=000000&color=9E9E9E)
+  ![Platforms](https://img.shields.io/badge/Windows%20%7C%20Android-1A1A1A?style=for-the-badge)
+
+</div>
+
+---
+
+## What is ChoshiDesk?
+
+ChoshiDesk (澄視デスク) — *"clear-vision desk"* — turns an Android tablet into a
+real second monitor for a Windows PC over a single cable. Windows sees a genuine
+display with its own EDID, desktop area, DPI and mode list, and the tablet's
+stylus arrives in Windows as a `PT_PEN` device with 4096 pressure levels and
+tilt, not as a synthesized mouse.
+
+It is a cleanroom **AGPL-3.0** fork of [RustDesk](https://github.com/rustdesk/rustdesk),
+so the encrypted remote-desktop, file-transfer, TCP-tunnelling and OIDC paths are
+still present — but the product is built around the cable, not around the
+internet.
+
+**Monochrome identity** — four palettes (Black, Gray, Light, Sepia), Chiru for
+display text only, system and monospace faces for telemetry. No Material, no
+accent hues, no visual noise.
+
+## Why ChoshiDesk?
+
+Wireless second-screen apps compress the tablet's picture until text turns to
+mush, add tens of milliseconds to every pen stroke, and own the USB port while
+they do it. ChoshiDesk takes the cable seriously:
+
+1. **Plug one USB-C cable.** Plain `adb forward` — never AOA — so MTP file
+   transfer in Explorer and ADB debugging keep working while you draw.
+2. **Windows gets a real monitor.** The `CHOSHI_VDD_01` display publishes a
+   16:10 2560×1600 EDID, so windows can be dragged onto the tablet and snapped
+   there like any other display.
+3. **Draw.** Pen pressure, ±90° tilt, hover, barrel and eraser land in Windows
+   Ink; ten fingers land as ten touch contacts; a hub keyboard types real Set 1
+   scan codes.
+4. **Stay sharp under load.** Input travels its own `TCP_NODELAY` lane, a 50 ms
+   telemetry ACK drives an AIMD bitrate controller inside the measured USB
+   ceiling, and a pen-up pass re-encodes the frame that stopped moving.
+
+## Features at a Glance
+
+Status legend: ✅ implemented · 🚧 partial / awaiting device verification · 📋 planned
+
+### Wired & Wireless Second-Screen Engine
+
+| Feature | Status | Notes |
+|---|---|---|
+| Dual-lane `adb forward` transport | ✅ | `tcp:7001` video + audio, `tcp:7002` express input with `TCP_NODELAY`; 500 ms replug watcher |
+| Measured USB link speed | ✅ | SetupAPI + `IOCTL_USB_GET_NODE_CONNECTION_INFORMATION_EX_V2`; never guessed from a monitor or port index |
+| Adaptive bitrate (AIMD) | ✅ | 50 ms telemetry ACK, 12.5% cut on congestion, 1% add after ten clean samples, hard-capped by the cable |
+| Virtual display lock | ✅ | `CHOSHI_VDD_01` 16:10 2560×1600 EDID, anchored by PnP hardware ID instead of a numeric index |
+| 16:10 resolution presets | ✅ | 2560×1600, 1920×1200, 1280×800 through `ChangeDisplaySettingsExW` |
+| Static sharpness pass | ✅ | Pen-up / >80 ms idle re-encodes the cached frame at full quality |
+| Wi-Fi LAN session | ✅ | Existing RustDesk session stack over the LAN, as a fallback |
+
+### Windows Desktop Suite
+
+| Feature | Status | Notes |
+|---|---|---|
+| Synthetic pen | ✅ | `CreateSyntheticPointerDevice` `PT_PEN`, 4096 → 1024 pressure, ±90° tilt, hover, barrel, eraser |
+| Ten-point touch | ✅ | `PT_TOUCH`, ten simultaneous contacts |
+| USB-hub mouse | ✅ | Absolute virtual-desktop `SendInput`, wheel mid-drag keeps the held button |
+| USB-hub keyboard | ✅ | USB HID usage → Windows Set 1 scan code, autorepeat-safe, held keys released on unplug |
+| `澄視 LINK` command card | ✅ | Cable badge, express target, panel state, Start/Stop ADB, rescan, pen test, relock |
+| Suite shell | ✅ | 60 px node rail, 286 px collapsible sidebar, flat monochrome surfaces |
+| Four monochrome palettes | ✅ | Black (default), Gray, Light, Sepia; `NoSplash` everywhere |
+| Branded installer assets | ✅ | Icons, MSI strings, desktop entries (unsigned in releases) |
+
+### Android Tablet Client
+
+| Feature | Status | Notes |
+|---|---|---|
+| Low-latency `MediaCodec` decode | 🚧 | `KEY_LOW_LATENCY`, `SurfaceProducer` → `SurfaceTexture`; compile-verified, needs the S5e |
+| GLES 3.0 CAS + OLED pass | 🚧 | Five live sliders: sharpness, contrast, black floor, gamma, saturation |
+| `澄視 SECOND SCREEN` home | ✅ | USB / Wi-Fi hero cards, 16:10 telemetry, monochrome remote-ID field |
+| Draggable control pill | ✅ | Auto-hiding overlay, five shader sliders, Pen/Touch and Virtual/Hub keyboard switches |
+| Express input writer | ✅ | Pen, raw multi-touch, absolute mouse, wheel and hub-key records |
+| arm64-v8a release APK | 🚧 | Built by `ChoshiDesk Build & Release`; first artifact pending |
+
+### Preserved Remote Desktop Core
+
+| Feature | Status | Notes |
+|---|---|---|
+| Encrypted sessions | ✅ | RustDesk protocol, end-to-end encryption unchanged |
+| File transfer | ✅ | Upstream implementation, untouched |
+| TCP tunneling | ✅ | Upstream implementation, untouched |
+| OAuth / OIDC sign-in | ✅ | Upstream implementation, rebranded issuer name |
+| Hardware codecs | ✅ | `--hwcodec`, `--vram` renderers |
+| Localization | ✅ | 30+ languages; the four Choshi theme names added to each |
+| iOS / macOS / Linux targets | 📋 | Out of scope for this fork |
+
+## Architecture
 
 ```
   WINDOWS PC                                      ANDROID TABLET
@@ -30,95 +125,24 @@ path is still there — but the product is built around the cable.
              tcp:7001 video + audio        tcp:7002 express input
 ```
 
-## What it does
+`ARCHITECTURE.md` walks every module, protocol field and call path.
 
-- **A real second monitor.** The `CHOSHI_VDD_01` IddCx display publishes a
-  16:10 2560×1600 EDID, so Windows gives the tablet its own desktop area, DPI
-  and mode list instead of mirroring the laptop panel.
-- **Pen input Windows believes.** `CreateSyntheticPointerDevice` exposes a
-  `PT_PEN` device with 4096 pressure levels, ±90° tilt, hover, barrel and
-  eraser, plus a separate 10-contact `PT_TOUCH` device.
-- **Two lanes, not one queue.** Video and audio use a bulk forward on
-  `tcp:7001`; pen, touch, hub mouse and hub keyboard use a 20-byte
-  little-endian record on `tcp:7002` with `TCP_NODELAY`.
-- **A cable-aware bitrate.** The USB hub is queried through
-  `IOCTL_USB_GET_NODE_CONNECTION_INFORMATION_EX_V2`. A USB 2.0 link caps near
-  22 Mbps, USB 3.1 near 55 Mbps; a 50 ms telemetry ACK drives the AIMD
-  controller inside that ceiling.
-- **The tablet's own GPU.** Android decodes with low-latency `MediaCodec` into a
-  `SurfaceTexture`, then a GLES 3.0 pass applies CAS sharpening, OLED black
-  floor, contrast, gamma and saturation — adjustable live from the session pill.
-- **Non-hijacking transport.** The link is plain `adb forward`, never AOA, so
-  MTP file transfer in Explorer and ADB debugging keep working. A 500 ms
-  watcher repairs the forwards after a replug.
-- **A suite identity.** Four monochrome palettes (Black, Gray, Light, Sepia),
-  Chiru only for display text, system/monospace for telemetry, and no Material
-  ripples, FABs or accent hues.
+## Downloads
 
-## Quick start
+| Platform | Package | Where |
+|---|---|---|
+| Windows | `ChoshiDesk-windows-x64-portable.zip` — unzip, run `rustdesk.exe` in place | [releases](https://github.com/ValiantZippu/ChoshiDesk/releases) |
+| Android | `ChoshiDesk-android-arm64.apk` — `adb install` on the tablet | [releases](https://github.com/ValiantZippu/ChoshiDesk/releases) |
+| Developers | `choshi-generated-bridge.zip` — `flutter_rust_bridge` output for this build | [releases](https://github.com/ValiantZippu/ChoshiDesk/releases) |
 
-### 1. Prepare Windows
+Releases are built by `ChoshiDesk Build & Release` from tags named
+`YYYY.MM.DD-release-vX.Y.Z`. The Windows build is unsigned and the APK uses the
+debug signing config: both are for local installation, not stores.
 
-1. Install or unzip the ChoshiDesk Windows build.
-2. Install the virtual display driver once, with elevation.
-3. Launch ChoshiDesk. The window shows the `澄視 LINK` card in the workspace.
+## Quick Start (Development)
 
-### 2. Prepare the tablet
-
-1. Install the ChoshiDesk APK.
-2. Enable **Developer options → USB debugging**.
-3. Connect the tablet to the PC with a **data-rated** USB-C cable. Accept the
-   debugging prompt on the tablet.
-
-### 3. Wired link
-
-1. On the PC, open the `澄視 LINK` card and keep **WIRED** selected.
-2. Press **Start ADB**. The card reports the cable speed, the express lane and
-   the `CHOSHI_VDD_01` lock state.
-3. Windows now has a second display. Choose a preset — `2560×1600`,
-   `1920×1200` or `1280×800` — and drag windows onto the tablet.
-4. Plug a keyboard or mouse into the tablet's USB-C hub if you want them
-   forwarded to Windows.
-
-### 4. Wi-Fi LAN (fallback)
-
-Select **WI-FI** in the link card, then connect to this PC's ID from another
-ChoshiDesk client. The wired path is the product; Wi-Fi uses the existing
-RustDesk session stack over the LAN.
-
-## Repository map
-
-```
-crates/choshi-core/      Rust engine: USB speed, AIMD, dual lane, display lock,
-                         sharp-frame gate, synthetic pen/touch/HID
-src/                     Desktop application and session runtime
-  flutter_ffi.rs         choshi_* bridge surface
-  platform/choshi_video.rs  Android JNI sink for encoded frames
-  server/                Capture, encoding, audio, input, network
-libs/                    Vendored upstream libraries (base, scrap, enigo,
-                         clipboard, hbb_common, virtual_display, …)
-flutter/                 Flutter client (Windows + Android)
-  lib/common/choshi_theme.dart   4 palettes, Chiru token
-  lib/common/widgets/choshi_suite.dart  flat suite primitives
-  lib/desktop/           Rail, sidebar, 澄視 LINK workspace, session tabs
-  lib/mobile/            Android home, remote ID, control pill
-  lib/models/            choshi_express_input, choshi_shader_model, session models
-  android/…/choshi/      MediaCodec + SurfaceTexture + GLES renderer
-res/                     Brand art, icons, installers, virtual-display package
-website/                 Static product site (python build.py)
-docs/                    Upstream documentation and translations
-```
-
-`ARCHITECTURE.md` walks through every subsystem and the full directory tree.
-
-## Build from source
-
-### Prerequisites
-
-- Rust stable MSVC (`x86_64-pc-windows-msvc`)
-- Flutter 3.50+ / Dart 3.14+
-- LLVM (`libclang.dll`) for the Windows bindings
-- vcpkg with the manifest dependencies, for the root client
+Prerequisites: Rust stable MSVC, Flutter 3.24.5, LLVM (`libclang.dll`), and vcpkg
+with the manifest dependencies for the root client.
 
 ```powershell
 $env:PATH = "C:\Users\<you>\.cargo\bin;<flutter>\bin;C:\Program Files\LLVM\bin;$env:PATH"
@@ -126,65 +150,69 @@ $env:LIBCLANG_PATH = "C:\Program Files\LLVM\bin"
 $env:VCPKG_ROOT = "C:\src\vcpkg"
 ```
 
-### Engine tests
-
 ```powershell
-cargo test -p choshi-core        # 40 tests
-```
+# Engine tests (40 tests, no vcpkg needed)
+cargo test -p choshi-core
 
-### Desktop client
-
-```powershell
-cargo check --lib                # needs VCPKG_ROOT
+# Desktop client
+cargo check --lib                 # needs VCPKG_ROOT
 cd flutter
 flutter pub get
 flutter run -d windows
-```
 
-The native bridge (`flutter/lib/generated_bridge.dart`) is produced by CI
-codegen from `src/flutter_ffi.rs`; it is intentionally not committed. New FFI
-calls are matched with hand-written wrappers in `flutter/lib/web/bridge.dart`.
+# Android client (arm64 tablet)
+flutter build apk --release --target-platform android-arm64
 
-### Android client
+# Website
+cd ../website
+python build.py                   # -> website/dist
 
-```powershell
-cd flutter
-flutter build apk --release
-```
-
-The APK uses `com.valiantzippu.choshidesk` with the upstream `ffi` package kept
-so the JNI exports still resolve. The Kotlin shader/decoder sources live under
-`flutter/android/app/src/main/kotlin/com/carriez/flutter_hbb/choshi/`.
-
-### Brand art and icons
-
-```powershell
+# Brand art and icon set
 python res/generate_choshi_brand.py
 ```
 
-The script downloads/uses Yuji Syuku (SIL OFL) outlines, writes the vector
-`澄視` marks and rasterises the Windows ICO, Android launcher, notification and
-website favicon sets.
+The native bridge (`flutter/lib/generated_bridge.dart`) is generated by CI from
+`src/flutter_ffi.rs` and is intentionally not committed. New FFI calls get
+hand-written Dart wrappers; web counterparts live in `flutter/lib/web/bridge.dart`.
 
-### Website
+## Repository Layout
 
-```powershell
-cd website
-python build.py                  # -> website/dist
-```
+| Path | What it is |
+|---|---|
+| `crates/choshi-core/` | Rust engine: USB speed, AIMD bitrate, dual lane, display lock, sharp-frame gate, synthetic pen/touch/HID |
+| `src/` | Desktop application and session runtime; `flutter_ffi.rs` is the `choshi_*` bridge surface |
+| `src/server/` | Capture, encoding, audio, input and network services |
+| `libs/` | Vendored upstream libraries (`base`, `scrap`, `enigo`, `clipboard`, `hbb_common`, `virtual_display`, …) |
+| `flutter/` | Flutter client for Windows and Android |
+| `flutter/lib/common/choshi_theme.dart` | The four palettes, Chiru token, `NoSplash` |
+| `flutter/lib/desktop/` | Rail, sidebar, `澄視 LINK` workspace, session tabs |
+| `flutter/lib/mobile/` | Android home, remote ID, control pill |
+| `flutter/android/…/choshi/` | `MediaCodec` → `SurfaceTexture` → GLES renderer |
+| `res/` | Brand art, icons, installer assets, virtual-display package |
+| `website/` | Static product site (Python build) |
+| `.github/workflows/` | `build-choshi.yml` (build + release) and upstream `ci.yml` |
 
-## Status
+## Documentation
 
-Milestones 1–4 are implemented in this tree: the express lane and synthetic
-input, the hardware-ID display lock and 80 ms sharp pass, the Android native
-decode + GLES shader, and the rebrand/suite UI. `cargo test -p choshi-core`
-passes 40/40. Device verification on a Galaxy Tab S5e is still required, and the
-Android Gradle build is blocked on this host by the installed Flutter plugin's
-Gradle/AGP requirement. See `CHOSHI_DOCS.md` for the exact limits.
+| Area | Location |
+|---|---|
+| 🏛️ Architecture | [`ARCHITECTURE.md`](ARCHITECTURE.md) — every subsystem and the task → file index |
+| 📋 Engineering log | [`CHOSHI_DOCS.md`](CHOSHI_DOCS.md) — what is done, what is verified, known limits |
+| 🌐 Product site | [`website/`](website/README.md) — docs, Q&A, roadmap, install guides |
+| 🤖 Agent mandate | [`AGENTS.md`](AGENTS.md) — suite conventions and hard rules |
+| 🔧 Upstream guide | RustDesk architecture, build and localization notes in [`AGENTS.md`](AGENTS.md) |
 
-## Licence
+## Licence & Upstream Attribution
 
-ChoshiDesk is distributed under **AGPL-3.0**. See [LICENCE](LICENCE). The
-upstream RustDesk copyright notices and AGPL obligations remain in the files
-that came from it; attribution is kept on the website's Credits and License
-pages.
+ChoshiDesk is free software under the **GNU Affero General Public License v3.0**.
+See [`LICENCE`](LICENCE).
+
+> Contains code from [RustDesk](https://github.com/rustdesk/rustdesk), © RustDesk
+> contributors, also AGPL-3.0. The upstream copyright notices and licence
+> obligations remain in every file that came from it; the crate name, JNI
+> exports and `RustDeskIddDriver` identifier are intentionally left unchanged so
+> the encrypted session stack keeps working.
+
+> This program is distributed in the hope that it will be useful, but **WITHOUT
+> ANY WARRANTY**; without even the implied warranty of MERCHANTABILITY or
+> FITNESS FOR A PARTICULAR PURPOSE. See the GNU AGPL for details.
