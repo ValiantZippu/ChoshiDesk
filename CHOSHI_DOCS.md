@@ -707,34 +707,90 @@ keyboard and mouse (including unplug mid-chord), the five shader sliders, the
 pill's drag/auto-collapse, all four themes, and the Wi-Fi fallback. No tablet
 is attached to this host, so all of that is still inspection-verified.
 
+## Milestone 5 — CI for `ValiantZippu/ChoshiDesk`
+
+**Symptom.** Every `flutter-ci` / `flutter-nightly` / `flutter-tag` run failed at
+startup with *"the nested job 'generate-sbom' / 'publish-signed-update-metadata'
+is requesting 'contents: write', but is only allowed 'contents: read'"*. A
+reusable workflow can never be granted more than its caller, and the three
+`flutter-*.yml` callers declared no `permissions:` block at all.
+
+**Permission fix.** Each caller now grants `contents: write` on the job that
+calls `flutter-build.yml` (`flutter-ci.yml`, `flutter-nightly.yml`,
+`flutter-tag.yml`). `flutter-tag.yml` still passes
+`publish-update-metadata: ${{ github.repository == 'rustdesk/rustdesk' }}`, so the
+signing path stays off on the fork.
+
+**Upstream-only job guards.** `flutter-build.yml` now skips the jobs that need
+upstream infrastructure or keys on any other repository, with
+`github.repository == 'rustdesk/rustdesk'` folded into their existing `if:`:
+`generate-sbom`, `publish_unsigned`, `build-rustdesk-ios`, `build-for-macOS`,
+`build-rustdesk-linux`, `build-rustdesk-linux-riscv64`,
+`build-rustdesk-linux-sciter`, `build-appimage` and `build-flatpak`.
+`publish-signed-update-metadata` already had the guard. Fork runs therefore build
+only Windows and Android (and skip the SBOM/macOS/Linux/RISC-V hours entirely);
+Android signing was already conditional on `secrets.ANDROID_SIGNING_KEY`, so it
+falls through to the unsigned APK path. All reusable-workflow references are
+local (`./.github/workflows/...`), so nothing points at `rustdesk/rustdesk`.
+
+**New `.github/workflows/build-choshi.yml`.** Triggered by `workflow_dispatch`
+and `push` on `master`, `permissions: contents: read`, with four jobs:
+
+| Job | Runner | Output |
+|---|---|---|
+| `engine-tests` | `windows-latest` | `cargo test -p choshi-core --locked` |
+| `bridge` | `ubuntu-22.04` | `cargo-expand 1.0.95` + `flutter_rust_bridge_codegen 1.80.1` (matching `flutter_rust_bridge = "=1.80"`), uploads `choshi-bridge` (`generated_bridge.dart`, `bridge_generated.rs`, `.io.rs`, `.freezed.dart`, both C headers) |
+| `android-arm64` | `ubuntu-latest` | Java 17, NDK `r28c`, `cargo-ndk 3.1.2`, vcpkg `arm64-android` deps, `flutter/ndk_arm64.sh`, `flutter build apk --release --target-platform android-arm64` → `ChoshiDesk-android-arm64` |
+| `windows-x64` | `windows-2022` | LLVM 15.0.6, vcpkg `x64-windows-static`, `python build.py --portable --flutter --skip-portable-pack --hwcodec --vram` → `ChoshiDesk-windows-x64` (the `flutter/build/windows/x64/runner/Release` tree) |
+
+Both build jobs consume the `choshi-bridge` artifact, so a clean checkout does
+not need committed bridge files. Flutter is pinned to 3.24.5 and Rust to 1.75 to
+match `flutter-build.yml` and `flutter/pubspec.lock`. The Android job swaps
+`signingConfigs.release` for `signingConfigs.debug` exactly as upstream does, so
+the APK is installable without a fork keystore.
+
+**Artifacts.** Download them from the run page (Actions → Build ChoshiDesk →
+run → Artifacts). `ChoshiDesk-android-arm64` is a single `ChoshiDesk-android-arm64.apk`
+(`adb install`-able on the S5e); `ChoshiDesk-windows-x64` is the runner release
+directory containing `rustdesk.exe` and its DLLs — run it in place, do not copy
+the exe out of the tree.
+
+**Validation.** `python -c "import yaml,glob; ..."` with `yaml.safe_load` over all
+13 files in `.github/workflows/` parses clean (4 jobs in `build-choshi.yml`, 18 in
+`flutter-build.yml`). GitHub-side startup validation was not run here: the
+permission grant matches the documented caller/callee rule, and every guarded
+job is still reachable on `rustdesk/rustdesk`.
+
 ## Next step
 
-1. **Device test Step 1 on the S5e.** Hardware keyboard through the USB-C hub:
+1. **Watch the first `Build ChoshiDesk` run**, then install the APK on the S5e
+   and the Windows tree on this host; the workflow itself has not executed yet.
+2. **Device test Step 1 on the S5e.** Hardware keyboard through the USB-C hub:
    letters/digits, modifiers on both sides, arrows/Insert/Delete, F1-F12,
    autorepeat (must not multiply), Japanese/US layout differences, and unplug
    mid-Ctrl to confirm `release_keys` clears it. Re-check pen pressure/tilt,
    three-finger touch, hub mouse + wheel mid-drag, and a cancelled contact.
    Flutter event delivery and the coordinate mapping are the unverified parts.
-2. **Build the root crate and analyze Flutter once the environment allows it.**
-   Install vcpkg with `VCPKG_ROOT` set, then run `cargo check --lib`; generate
-   the native bridge (CI or a pinned codegen run) before `flutter analyze`.
+3. **Build the root crate and analyze Flutter once the environment allows it.**
+   Install vcpkg with `VCPKG_ROOT` set, then run `cargo check --lib`; the
+   `bridge` job now supplies the native bridge before `flutter analyze`.
    The modified server hooks and the Dart key map are inspection-verified only.
-3. **Validate the monitor anchor end to end** once the `CHOSHI_VDD_01` driver
+4. **Validate the monitor anchor end to end** once the `CHOSHI_VDD_01` driver
    ships. `libs/virtual_display` already loads the prebuilt
    `RustDeskIddDriver`; the hardware ID and 16:10 EDID live inside that binary.
    Confirm `Display::name()` equals the Windows `\\.\DISPLAYn` string on this
    host and that `display_lock::enumerate()` reports the EDID hardware ID, then
    hotplug an HDMI display while streaming and check the published list keeps
    the tablet in slot 0 and the capture follows it.
-4. **Device-test Milestone 3 on the S5e.** The code is implemented; verify that
+5. **Device-test Milestone 3 on the S5e.** The code is implemented; verify that
    the `MediaCodec` path starts on a real H.264/H.265 session, that the first
    texture appears without a black frame, that pen/scroll remain responsive
    while the native texture is presented, and that each slider visibly changes
    the output. Then force a decoder error (rotate/background the app) and
    confirm software decode resumes and recording still receives frames.
-5. **Milestone 4 is implemented.** Run the real-device checklist above: cable
+6. **Milestone 4 is implemented.** Run the real-device checklist above: cable
    badge, ADB start, display lock and presets, pen/touch/hub passthrough, the
    shader pill, all four themes and the Wi-Fi fallback. Rebuild the website
    with `python build.py` after any content change.
-6. `ChoshiAudio` virtual render endpoint (48 kHz stereo Opus, video clock)
+7. `ChoshiAudio` virtual render endpoint (48 kHz stereo Opus, video clock)
    remains outside this repo until a signed driver/APO exists.

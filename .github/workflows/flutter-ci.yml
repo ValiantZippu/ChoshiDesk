@@ -20,5 +20,11 @@ on:
 jobs:
   run-ci:
     uses: ./.github/workflows/flutter-build.yml
+    # A called workflow can never exceed its caller, and flutter-build.yml has
+    # upstream-only jobs (SBOM, signed update metadata) that ask for
+    # `contents: write`. Without this grant every run fails at startup with
+    # "is requesting 'contents: write', but is only allowed 'contents: read'".
+    permissions:
+      contents: write
     with:
       upload-artifact: false
