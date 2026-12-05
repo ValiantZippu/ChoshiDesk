@@ -180,8 +180,11 @@ jobs:
             clang \
             cmake \
             curl \
+            gcc-multilib \
+            g++-multilib \
             git \
             g++ \
+            libc6-dev \
             libclang-dev \
             llvm-dev \
             nasm \
