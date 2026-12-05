@@ -190,7 +190,7 @@ struct TcpInfoPrefix {
 }
 
 #[cfg(any(target_os = "android", target_os = "linux"))]
-const _: () = assert!(std::mem::offset_of!(TcpInfoPrefix, rtt) == 68);
+const _: () = assert!(memoffset::offset_of!(TcpInfoPrefix, rtt) == 68);
 
 /// Smoothed RTT of the express socket, which shares the USB transport with the
 /// video. Returns `None` where the kernel does not expose `TCP_INFO`.
