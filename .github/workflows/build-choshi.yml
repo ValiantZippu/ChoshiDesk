@@ -125,10 +125,11 @@ jobs:
 
       - name: Package the generated bridge
         run: |
-          mkdir -p choshi-generated-bridge
+          mkdir -p choshi-generated-bridge/macos choshi-generated-bridge/ios
           cp ./src/bridge_generated.rs ./src/bridge_generated.io.rs ./flutter/lib/generated_bridge.dart \
-            ./flutter/lib/generated_bridge.freezed.dart ./flutter/macos/Runner/bridge_generated.h \
-            ./flutter/ios/Runner/bridge_generated.h choshi-generated-bridge/
+            ./flutter/lib/generated_bridge.freezed.dart choshi-generated-bridge/
+          cp ./flutter/macos/Runner/bridge_generated.h choshi-generated-bridge/macos/
+          cp ./flutter/ios/Runner/bridge_generated.h choshi-generated-bridge/ios/
           zip -r choshi-generated-bridge.zip choshi-generated-bridge
 
       - name: Upload generated bridge
