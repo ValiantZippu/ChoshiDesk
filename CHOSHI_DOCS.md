@@ -850,12 +850,21 @@ workflow files; `git diff --check` is clean. Local Flutter analysis remains
 limited to the errors recorded in Milestone 4 because the bridge artifact is
 produced by CI.
 
+**Published release.** Tag run `ChoshiDesk Build & Release` `47499517801`
+rebuilt commit `39eefe7ed` and completed all five jobs, including `Publish
+GitHub Release`. The release is
+<https://github.com/ValiantZippu/ChoshiDesk/releases/tag/2026.12.05-release-v0.1.0>
+(non-draft, non-prerelease) with `ChoshiDesk-windows-x64-portable.zip`
+(36,744,656 bytes), `ChoshiDesk-android-arm64.apk` (32,773,606 bytes) and
+`choshi-generated-bridge.zip` (83,224 bytes). The downloaded APK's
+`lib/arm64-v8a/librustdesk.so` is `ELF64 little-endian AArch64`.
+
 ## Next step
 
-1. **Publish the initial release.** The code run is green; the annotated tag
-   `2026.12.05-release-v0.1.0` is pushed after this log is committed. Its tag run
-   rebuilds the same tree and publishes the three assets. Install the APK on the
-   S5e and the portable Windows tree on this host from that release.
+1. **Install from the v0.1.0 release.** Download
+   `ChoshiDesk-android-arm64.apk` to the S5e and
+   `ChoshiDesk-windows-x64-portable.zip` to this host. The tag run and release
+   are green; the device checks below are the remaining verification.
 2. **Device test Step 1 on the S5e.** Hardware keyboard through the USB-C hub:
    letters/digits, modifiers on both sides, arrows/Insert/Delete, F1-F12,
    autorepeat (must not multiply), Japanese/US layout differences, and unplug
