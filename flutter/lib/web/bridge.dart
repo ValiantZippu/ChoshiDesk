@@ -2105,15 +2105,11 @@ class RustdeskImpl {
         '"note":"USB link inspection requires the native desktop client"}';
   }
 
-  String choshiAdbStart(
-      {required int videoPort,
-      required int inputPort,
-      required String serial,
-      dynamic hint}) {
-    return _choshiAdbUnsupported(videoPort, inputPort);
+  String choshiAdbStart({required String serial, dynamic hint}) {
+    return _choshiAdbUnsupported(7001, 7002);
   }
 
-  String choshiAdbStop({dynamic hint}) {
+  String choshiAdbStop({required String serial, dynamic hint}) {
     return _choshiAdbStopped();
   }
 

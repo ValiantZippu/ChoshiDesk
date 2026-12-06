@@ -961,8 +961,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
 
   void _choshiStartAdb() {
     _choshiRun(() {
-      final data = jsonDecode(
-              bind.choshiAdbStart(videoPort: 7001, inputPort: 7002, serial: ''))
+      final data = jsonDecode(bind.choshiAdbStart(serial: ''))
           as Map<String, dynamic>;
       _applyChoshiAdb(data);
       _choshiPollLane();
@@ -972,7 +971,8 @@ class _DesktopHomePageState extends State<DesktopHomePage>
 
   void _choshiStopAdb() {
     _choshiRun(() {
-      final data = jsonDecode(bind.choshiAdbStop()) as Map<String, dynamic>;
+      final data =
+          jsonDecode(bind.choshiAdbStop(serial: '')) as Map<String, dynamic>;
       _applyChoshiAdb(data);
       _choshiPollLane();
       _choshiPollMonitors();

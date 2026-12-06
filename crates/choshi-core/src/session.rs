@@ -10,6 +10,8 @@ use std::sync::Mutex;
 
 use serde::Serialize;
 
+use crate::panel::PanelMetrics;
+
 /// Display slots per PC. `kMaxVirtualDisplayCount` on the Flutter side is 4.
 pub const MAX_DEVICES: usize = 4;
 
@@ -24,6 +26,9 @@ pub struct DeviceClaim {
     pub slot: usize,
     pub video_port: u16,
     pub input_port: u16,
+    /// Last panel metrics this device reported on the express lane.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub panel: Option<PanelMetrics>,
 }
 
 impl DeviceClaim {
@@ -70,9 +75,21 @@ impl SessionRegistry {
             slot,
             video_port: FIRST_VIDEO_PORT + 2 * slot as u16,
             input_port: FIRST_INPUT_PORT + 2 * slot as u16,
+            panel: None,
         };
         self.claims.push(claim.clone());
         Some(claim)
+    }
+
+    /// Records the panel metrics the device reported. Returns the updated
+    /// claim, or `None` when the device is not currently claimed.
+    pub fn set_panel(&mut self, serial: &str, panel: PanelMetrics) -> Option<DeviceClaim> {
+        let claim = self
+            .claims
+            .iter_mut()
+            .find(|claim| claim.serial == serial)?;
+        claim.panel = Some(panel);
+        Some(claim.clone())
     }
 
     /// Drops the claim for `serial`, freeing its slot and ports. Returns the
@@ -117,6 +134,10 @@ pub fn get(serial: &str) -> Option<DeviceClaim> {
 
 pub fn claims() -> Vec<DeviceClaim> {
     with_registry(|registry| registry.claims().to_vec())
+}
+
+pub fn set_panel(serial: &str, panel: PanelMetrics) -> Option<DeviceClaim> {
+    with_registry(|registry| registry.set_panel(serial, panel))
 }
 
 pub fn clear() {
@@ -228,5 +249,44 @@ mod tests {
         let mut registry = registry();
         assert_eq!(registry.claim("a").unwrap().display_instance(), 1);
         assert_eq!(registry.claim("b").unwrap().display_instance(), 2);
+    }
+
+    #[test]
+    fn panel_metrics_stay_with_the_claim_that_reported_them() {
+        let mut registry = registry();
+        registry.claim("R58M1234").unwrap();
+        registry.claim("R58M5678").unwrap();
+        let panel = PanelMetrics {
+            width_px: 2400,
+            height_px: 1080,
+            density_dpi: 400,
+            rotation: 90,
+            is_foldable: false,
+            fold_state: None,
+        };
+        let updated = registry.set_panel("R58M5678", panel.clone()).unwrap();
+        assert_eq!(updated.slot, 1);
+        assert_eq!(updated.panel, Some(panel));
+        assert_eq!(registry.get("R58M1234").unwrap().panel, None);
+        assert!(registry
+            .set_panel("missing", updated.panel.unwrap())
+            .is_none());
+    }
+
+    #[test]
+    fn reconnecting_after_release_drops_the_old_panel() {
+        let mut registry = registry();
+        let panel = PanelMetrics {
+            width_px: 1920,
+            height_px: 1200,
+            density_dpi: 264,
+            rotation: 0,
+            is_foldable: false,
+            fold_state: None,
+        };
+        registry.claim("R58M1234").unwrap();
+        registry.set_panel("R58M1234", panel).unwrap();
+        registry.release("R58M1234").unwrap();
+        assert_eq!(registry.claim("R58M1234").unwrap().panel, None);
     }
 }

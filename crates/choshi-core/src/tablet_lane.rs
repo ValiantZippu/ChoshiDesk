@@ -14,7 +14,7 @@
 //! the desktop build never carries it.
 
 use std::{
-    collections::VecDeque,
+    collections::{HashMap, VecDeque},
     io::Write,
     net::{Ipv4Addr, TcpListener, TcpStream},
     sync::{
@@ -36,8 +36,11 @@ use crate::{
 /// How often the accept loop checks the stop flag.
 const ACCEPT_POLL: Duration = Duration::from_millis(50);
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TabletLaneConfig {
+    /// Lane key. The tablet does not know its ADB serial, so an empty value
+    /// resolves to the local device's single lane.
+    pub serial: String,
     /// Device port that `adb forward` maps the desktop to.
     pub port: u16,
 }
@@ -45,6 +48,7 @@ pub struct TabletLaneConfig {
 impl Default for TabletLaneConfig {
     fn default() -> Self {
         Self {
+            serial: String::new(),
             port: crate::usb_bridge::DEFAULT_INPUT_PORT,
         }
     }
@@ -60,6 +64,7 @@ pub enum TabletLaneState {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct TabletLaneStatus {
+    pub serial: String,
     pub state: TabletLaneState,
     pub port: u16,
     pub telemetry_frames: u64,
@@ -70,6 +75,7 @@ pub struct TabletLaneStatus {
 impl Default for TabletLaneStatus {
     fn default() -> Self {
         Self {
+            serial: String::new(),
             state: TabletLaneState::Stopped,
             port: TabletLaneConfig::default().port,
             telemetry_frames: 0,
@@ -81,77 +87,118 @@ impl Default for TabletLaneStatus {
 
 /// Video-path values the tablet feeds into the next telemetry ACK.
 ///
-/// `QUEUE_DELAY_MS` is overwritten by every report, while the drop counters are
+/// `queue_delay_ms` is overwritten by every report, while the drop counters are
 /// consumed by the sampling loop, so the loop reports the drop rate of its own
-/// interval and nothing double-counts.
-static QUEUE_DELAY_MS: AtomicU32 = AtomicU32::new(0);
-static FRAMES_DROPPED: AtomicU32 = AtomicU32::new(0);
-static FRAMES_RECEIVED: AtomicU32 = AtomicU32::new(0);
-/// Enqueue instants of the frames still waiting in the client's video queue.
-static QUEUE_STAMPS: Mutex<VecDeque<Instant>> = Mutex::new(VecDeque::new());
+/// interval and nothing double-counts. The counters live in the lane, not in a
+/// process global, so a second lane cannot corrupt this one's sample.
+#[derive(Default)]
+struct Feed {
+    queue_delay_ms: AtomicU32,
+    frames_dropped: AtomicU32,
+    frames_received: AtomicU32,
+    /// Enqueue instants of the frames still waiting in the client's video queue.
+    queue_stamps: Mutex<VecDeque<Instant>>,
+}
+
 const MAX_QUEUE_STAMPS: usize = 256;
+
+impl Feed {
+    fn queue_delay_ms(&self) -> u16 {
+        self.queue_delay_ms
+            .load(Ordering::Relaxed)
+            .min(u16::MAX as u32) as u16
+    }
+
+    fn set_queue_delay_ms(&self, ms: u16) {
+        self.queue_delay_ms.store(ms as u32, Ordering::Relaxed);
+    }
+
+    fn stamps(&self) -> std::sync::MutexGuard<'_, VecDeque<Instant>> {
+        self.queue_stamps
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    fn note_queued(&self) {
+        let mut stamps = self.stamps();
+        if stamps.len() >= MAX_QUEUE_STAMPS {
+            stamps.pop_front();
+        }
+        stamps.push_back(Instant::now());
+    }
+
+    fn note_dequeued(&self) {
+        if let Some(queued) = self.stamps().pop_front() {
+            let elapsed = queued.elapsed().as_millis().min(u16::MAX as u128) as u16;
+            self.set_queue_delay_ms(elapsed);
+        }
+    }
+
+    fn note_evicted(&self) {
+        self.stamps().pop_front();
+    }
+
+    fn note_frame(&self, dropped: bool) {
+        self.frames_received.fetch_add(1, Ordering::Relaxed);
+        if dropped {
+            self.frames_dropped.fetch_add(1, Ordering::Relaxed);
+        }
+    }
+
+    /// Consumes the counters of the interval that just ended. Loss is reported
+    /// in permille and rounded down.
+    fn take_sample(&self) -> (u16, u16) {
+        let queue_delay_ms = self.queue_delay_ms();
+        let received = self.frames_received.swap(0, Ordering::Relaxed);
+        let dropped = self.frames_dropped.swap(0, Ordering::Relaxed);
+        let loss_permille = if received == 0 {
+            0
+        } else {
+            let permille = dropped.saturating_mul(1000) / received;
+            permille.min(u16::MAX as u32) as u16
+        };
+        (queue_delay_ms, loss_permille)
+    }
+}
+
+/// The tablet runs one local lane; the local video pipeline reports into it.
+fn local_feed() -> Option<Arc<Shared>> {
+    with_lanes(|lanes| lanes.values().next().map(|lane| lane.shared.clone()))
+}
 
 /// Reports how long a decoded frame waited in the video queue.
 pub fn note_queue_delay_ms(ms: u16) {
-    QUEUE_DELAY_MS.store(ms as u32, Ordering::Relaxed);
-}
-
-fn queue_stamps() -> std::sync::MutexGuard<'static, VecDeque<Instant>> {
-    QUEUE_STAMPS
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
+    if let Some(shared) = local_feed() {
+        shared.feed.set_queue_delay_ms(ms);
+    }
 }
 
 /// Records that a frame entered the client's video queue.
 pub fn note_queued() {
-    let mut stamps = queue_stamps();
-    if stamps.len() >= MAX_QUEUE_STAMPS {
-        stamps.pop_front();
+    if let Some(shared) = local_feed() {
+        shared.feed.note_queued();
     }
-    stamps.push_back(Instant::now());
 }
 
 /// Records that the decode thread took the oldest queued frame.
 pub fn note_dequeued() {
-    if let Some(queued) = queue_stamps().pop_front() {
-        let elapsed = queued.elapsed().as_millis().min(u16::MAX as u128) as u16;
-        note_queue_delay_ms(elapsed);
+    if let Some(shared) = local_feed() {
+        shared.feed.note_dequeued();
     }
 }
 
 /// Records that the queue was full and the oldest frame was evicted.
 pub fn note_evicted() {
-    queue_stamps().pop_front();
+    if let Some(shared) = local_feed() {
+        shared.feed.note_evicted();
+    }
 }
 
 /// Records one received video frame and whether it was dropped.
 pub fn note_frame(dropped: bool) {
-    FRAMES_RECEIVED.fetch_add(1, Ordering::Relaxed);
-    if dropped {
-        FRAMES_DROPPED.fetch_add(1, Ordering::Relaxed);
+    if let Some(shared) = local_feed() {
+        shared.feed.note_frame(dropped);
     }
-}
-
-fn reset_feed() {
-    QUEUE_DELAY_MS.store(0, Ordering::Relaxed);
-    FRAMES_DROPPED.store(0, Ordering::Relaxed);
-    FRAMES_RECEIVED.store(0, Ordering::Relaxed);
-    queue_stamps().clear();
-}
-
-/// Consumes the counters of the interval that just ended. Loss is reported in
-/// permille and rounded to the nearest point.
-fn take_feed_sample() -> (u16, u16) {
-    let queue_delay_ms = QUEUE_DELAY_MS.load(Ordering::Relaxed).min(u16::MAX as u32) as u16;
-    let received = FRAMES_RECEIVED.swap(0, Ordering::Relaxed);
-    let dropped = FRAMES_DROPPED.swap(0, Ordering::Relaxed);
-    let loss_permille = if received == 0 {
-        0
-    } else {
-        let permille = dropped.saturating_mul(1000) / received;
-        permille.min(u16::MAX as u32) as u16
-    };
-    (queue_delay_ms, loss_permille)
 }
 
 /// The prefix of the kernel's `struct tcp_info` up to `tcpi_rtt`.
@@ -228,6 +275,7 @@ struct Shared {
     /// Both the telemetry loop and [`send_input`] write through this handle, so
     /// two 20-byte records can never interleave on the wire.
     writer: Mutex<Option<TcpStream>>,
+    feed: Feed,
 }
 
 struct TabletLane {
@@ -235,13 +283,34 @@ struct TabletLane {
     worker: Option<JoinHandle<()>>,
 }
 
-static TABLET: Mutex<Option<TabletLane>> = Mutex::new(None);
-static LAST_STATUS: Mutex<Option<TabletLaneStatus>> = Mutex::new(None);
+static TABLET: Mutex<Option<HashMap<String, TabletLane>>> = Mutex::new(None);
+static LAST_STATUS: Mutex<Option<HashMap<String, TabletLaneStatus>>> = Mutex::new(None);
 
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+fn with_lanes<T>(f: impl FnOnce(&mut HashMap<String, TabletLane>) -> T) -> T {
+    let mut guard = lock(&TABLET);
+    f(guard.get_or_insert_with(HashMap::new))
+}
+
+fn with_last_statuses<T>(f: impl FnOnce(&mut HashMap<String, TabletLaneStatus>) -> T) -> T {
+    let mut guard = lock(&LAST_STATUS);
+    f(guard.get_or_insert_with(HashMap::new))
+}
+
+/// The tablet process knows its own identity only as "local"; the desktop's
+/// ADB serial keys the same lane on the other end of the cable.
+fn lane_key(serial: &str) -> String {
+    let serial = serial.trim();
+    if serial.is_empty() {
+        "local".to_owned()
+    } else {
+        serial.to_owned()
+    }
 }
 
 impl Shared {
@@ -260,17 +329,17 @@ impl Shared {
 /// returned here and a `port` of `0` resolves to the bound ephemeral port in
 /// the returned status.
 pub fn start(config: TabletLaneConfig) -> Result<TabletLaneStatus> {
-    let mut guard = lock(&TABLET);
-    if let Some(lane) = guard.as_ref() {
-        return Ok(lane.shared.snapshot());
+    let key = lane_key(&config.serial);
+    if let Some(status) = with_lanes(|lanes| lanes.get(&key).map(|lane| lane.shared.snapshot())) {
+        return Ok(status);
     }
 
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, config.port))?;
     listener.set_nonblocking(true)?;
     let port = listener.local_addr()?.port();
 
-    reset_feed();
     let status = TabletLaneStatus {
+        serial: key.clone(),
         state: TabletLaneState::Listening,
         port,
         ..TabletLaneStatus::default()
@@ -279,61 +348,139 @@ pub fn start(config: TabletLaneConfig) -> Result<TabletLaneStatus> {
         stop: AtomicBool::new(false),
         status: Mutex::new(status.clone()),
         writer: Mutex::new(None),
+        feed: Feed::default(),
     });
     let worker_shared = shared.clone();
     let worker = thread::Builder::new()
-        .name("choshi-tablet-lane".to_owned())
+        .name(format!("choshi-tablet-lane-{key}"))
         .spawn(move || run(worker_shared, listener))?;
 
-    *guard = Some(TabletLane {
-        shared,
-        worker: Some(worker),
+    with_lanes(|lanes| {
+        lanes.insert(
+            key.clone(),
+            TabletLane {
+                shared,
+                worker: Some(worker),
+            },
+        );
     });
-    *lock(&LAST_STATUS) = Some(status.clone());
+    with_last_statuses(|statuses| {
+        statuses.insert(key, status.clone());
+    });
     Ok(status)
 }
 
 pub fn start_json(config: TabletLaneConfig) -> String {
+    let serial = lane_key(&config.serial);
+    let port = config.port;
     match start(config) {
         Ok(status) => serialize(&status),
         Err(err) => serialize(&TabletLaneStatus {
+            serial,
             state: TabletLaneState::Stopped,
-            port: config.port,
+            port,
             last_error: Some(err.to_string()),
             ..TabletLaneStatus::default()
         }),
     }
 }
 
-/// Stops the listener and disconnects the desktop.
-pub fn stop() -> TabletLaneStatus {
-    let lane = lock(&TABLET).take();
-    let status = match lane {
-        Some(mut lane) => {
-            lane.shared.stop.store(true, Ordering::SeqCst);
-            if let Some(worker) = lane.worker.take() {
-                if worker.join().is_err() {
-                    log::warn!("choshi tablet lane worker panicked");
-                }
-            }
-            lane.shared.update(|status| status.state = TabletLaneState::Stopped);
-            lane.shared.snapshot()
-        }
-        None => lock(&LAST_STATUS).clone().unwrap_or_default(),
+/// Stops one listener and disconnects its desktop. An empty serial addresses
+/// the tablet's own local lane.
+pub fn stop(serial: &str) -> TabletLaneStatus {
+    let key = lane_key(serial);
+    let Some(mut lane) = with_lanes(|lanes| lanes.remove(&key)) else {
+        return with_last_statuses(|statuses| statuses.get(&key).cloned()).unwrap_or_default();
     };
-    *lock(&LAST_STATUS) = Some(status.clone());
+    let status = shutdown(&mut lane);
+    with_last_statuses(|statuses| {
+        statuses.insert(key, status.clone());
+    });
     status
 }
 
-pub fn status() -> TabletLaneStatus {
-    if let Some(lane) = lock(&TABLET).as_ref() {
-        return lane.shared.snapshot();
+pub fn stop_all() -> Vec<TabletLaneStatus> {
+    let lanes: Vec<(String, TabletLane)> = with_lanes(|lanes| lanes.drain().collect());
+    let mut statuses = Vec::with_capacity(lanes.len());
+    for (key, mut lane) in lanes {
+        let mut status = shutdown(&mut lane);
+        status.serial = key;
+        statuses.push(status);
     }
-    lock(&LAST_STATUS).clone().unwrap_or_default()
+    statuses.sort_by(|left, right| left.serial.cmp(&right.serial));
+    with_last_statuses(|last| {
+        for status in &statuses {
+            last.insert(status.serial.clone(), status.clone());
+        }
+    });
+    statuses
+}
+
+fn shutdown(lane: &mut TabletLane) -> TabletLaneStatus {
+    lane.shared.stop.store(true, Ordering::SeqCst);
+    if let Some(worker) = lane.worker.take() {
+        if worker.join().is_err() {
+            log::warn!("choshi tablet lane worker panicked");
+        }
+    }
+    lane.shared
+        .update(|status| status.state = TabletLaneState::Stopped);
+    lane.shared.snapshot()
+}
+
+pub fn status_for(serial: &str) -> TabletLaneStatus {
+    let key = lane_key(serial);
+    if let Some(status) = with_lanes(|lanes| lanes.get(&key).map(|lane| lane.shared.snapshot())) {
+        return status;
+    }
+    with_last_statuses(|statuses| statuses.get(&key).cloned()).unwrap_or_default()
+}
+
+pub fn status() -> TabletLaneStatus {
+    let statuses = statuses();
+    statuses
+        .iter()
+        .find(|status| status.state != TabletLaneState::Stopped)
+        .or_else(|| statuses.first())
+        .cloned()
+        .unwrap_or_default()
+}
+
+/// Every known lane, live or last-known, ordered by serial.
+pub fn statuses() -> Vec<TabletLaneStatus> {
+    let mut merged = with_last_statuses(|statuses| statuses.clone());
+    let live: Vec<(String, TabletLaneStatus)> = with_lanes(|lanes| {
+        lanes
+            .iter()
+            .map(|(key, lane)| (key.clone(), lane.shared.snapshot()))
+            .collect()
+    });
+    for (key, status) in live {
+        merged.insert(key, status);
+    }
+    let mut statuses: Vec<TabletLaneStatus> = merged.into_values().collect();
+    statuses.sort_by(|left, right| left.serial.cmp(&right.serial));
+    statuses
 }
 
 pub fn status_json() -> String {
-    serialize(&status())
+    let primary = status();
+    let sessions = statuses();
+    let mut value = match serde_json::to_value(&primary) {
+        Ok(value) => value,
+        Err(err) => {
+            log::error!("failed to serialize tablet lane status: {err}");
+            return r#"{"state":"stopped","last_error":"serialization failed"}"#.to_owned();
+        }
+    };
+    if let Some(object) = value.as_object_mut() {
+        object.insert(
+            "sessions".to_owned(),
+            serde_json::to_value(&sessions).unwrap_or_else(|_| serde_json::json!([])),
+        );
+        object.insert("device_count".to_owned(), serde_json::json!(sessions.len()));
+    }
+    value.to_string()
 }
 
 /// Whether the desktop currently holds the express connection.
@@ -345,16 +492,16 @@ pub fn is_connected() -> bool {
 /// no desktop is connected. A write failure drops the writer; the desktop's
 /// reconnect loop takes over from there.
 pub fn send_input(packet: &ExpressInputPacket) -> Result<bool> {
-    let shared = {
-        let lane = lock(&TABLET);
-        match lane.as_ref() {
-            Some(lane) => lane.shared.clone(),
-            None => return Ok(false),
-        }
+    let Some(shared) = local_feed() else {
+        return Ok(false);
     };
+    write_packet(&shared, &packet.encode())
+}
+
+fn write_packet(shared: &Arc<Shared>, bytes: &[u8]) -> Result<bool> {
     let mut writer = lock(&shared.writer);
     match writer.as_mut() {
-        Some(stream) => match stream.write_all(&packet.encode()) {
+        Some(stream) => match stream.write_all(bytes) {
             Ok(()) => Ok(true),
             Err(err) => {
                 *writer = None;
@@ -411,7 +558,7 @@ fn stream_telemetry(shared: &Arc<Shared>, stream: &TcpStream) {
     let mut seq = 0u16;
     let mut next = Instant::now();
     while !shared.stop.load(Ordering::SeqCst) {
-        let (queue_delay_ms, loss_permille) = take_feed_sample();
+        let (queue_delay_ms, loss_permille) = shared.feed.take_sample();
         let telemetry = ExpressTelemetry {
             seq,
             rtt_ms: socket_rtt_ms(stream).unwrap_or(0),
@@ -445,7 +592,9 @@ fn stream_telemetry(shared: &Arc<Shared>, stream: &TcpStream) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::input_lane::{decode_express, ExpressFrame, ExpressInputPacket, InputKind, TELEMETRY_KIND};
+    use crate::input_lane::{
+        decode_express, ExpressFrame, ExpressInputPacket, InputKind, TELEMETRY_KIND,
+    };
     use std::io::Read;
     use std::net::TcpStream as Client;
 
@@ -461,7 +610,11 @@ mod tests {
 
     #[test]
     fn lane_streams_one_telemetry_ack_per_interval() {
-        let bound = start(TabletLaneConfig { port: 0 }).expect("bind ephemeral port");
+        let bound = start(TabletLaneConfig {
+            serial: String::new(),
+            port: 0,
+        })
+        .expect("bind ephemeral port");
         assert_eq!(bound.state, TabletLaneState::Listening);
 
         // `start` clears the feed, so the first interval is reported here.
@@ -474,8 +627,8 @@ mod tests {
         note_frame(true);
 
         let address = std::net::SocketAddr::from((Ipv4Addr::LOCALHOST, bound.port));
-        let mut client = Client::connect_timeout(&address, Duration::from_secs(2))
-            .expect("desktop connects");
+        let mut client =
+            Client::connect_timeout(&address, Duration::from_secs(2)).expect("desktop connects");
         for _ in 0..20 {
             if is_connected() {
                 break;
@@ -524,7 +677,7 @@ mod tests {
         assert_eq!(kind, InputKind::Pen);
         assert_eq!((x, y), (77, 88));
 
-        let stopped = stop();
+        let stopped = stop("");
         assert_eq!(stopped.state, TabletLaneState::Stopped);
         assert!(!is_connected(), "a stopped lane is not connected");
     }

@@ -3224,16 +3224,67 @@ pub fn choshi_usb_inspect() -> SyncReturn<String> {
     SyncReturn(choshi_core::usb_inspector::inspect_json())
 }
 
-/// ChoshiDesk: start the dual-lane `adb forward` transport.
-pub fn choshi_adb_start(video_port: u16, input_port: u16, serial: String) -> SyncReturn<String> {
-    let serial = serial.trim();
+fn choshi_adb_error(
+    serial: Option<&str>,
+    video_port: Option<u16>,
+    input_port: Option<u16>,
+    message: String,
+) -> String {
+    serde_json::json!({
+        "state": "error",
+        "serial": serial,
+        "adb_path": null,
+        "video_port": video_port.unwrap_or(choshi_core::usb_bridge::DEFAULT_VIDEO_PORT),
+        "input_port": input_port.unwrap_or(choshi_core::usb_bridge::DEFAULT_INPUT_PORT),
+        "forwards": [],
+        "reconnect_count": 0,
+        "device_count": choshi_core::session::claims().len(),
+        "last_error": message,
+    })
+    .to_string()
+}
+
+/// ChoshiDesk: start the dual-lane `adb forward` transport for one device. An
+/// empty serial picks the first authorised device. The session registry owns
+/// the display slot and the port pair, so a second tablet cannot reuse them.
+pub fn choshi_adb_start(serial: String) -> SyncReturn<String> {
+    let requested = serial.trim();
+    let serial = if requested.is_empty() {
+        match choshi_core::usb_bridge::first_authorized_serial() {
+            Ok(serial) => serial,
+            Err(err) => return SyncReturn(choshi_adb_error(None, None, None, err.to_string())),
+        }
+    } else {
+        requested.to_owned()
+    };
+
+    let Some(claim) = choshi_core::session::claim(&serial) else {
+        let message = if choshi_core::session::claims().len() >= choshi_core::session::MAX_DEVICES {
+            "all display slots are in use".to_owned()
+        } else {
+            "a device serial is required".to_owned()
+        };
+        return SyncReturn(choshi_adb_error(Some(&serial), None, None, message));
+    };
+
     let config = choshi_core::usb_bridge::AdbBridgeConfig {
         adb_path: None,
-        serial: (!serial.is_empty()).then(|| serial.to_owned()),
-        video_port,
-        input_port,
+        serial: Some(serial.clone()),
+        video_port: claim.video_port,
+        input_port: claim.input_port,
     };
-    let status = choshi_core::usb_bridge::start_json(config);
+    let status = match choshi_core::usb_bridge::start(config) {
+        Ok(status) => status,
+        Err(err) => {
+            choshi_core::session::release(&serial);
+            return SyncReturn(choshi_adb_error(
+                Some(&serial),
+                Some(claim.video_port),
+                Some(claim.input_port),
+                err.to_string(),
+            ));
+        }
+    };
     // The wired session must keep its tablet display index even if an HDMI or
     // USB-C monitor is attached later, so the server anchors the current list.
     choshi_core::display_lock::set_display_anchoring(true);
@@ -3243,19 +3294,60 @@ pub fn choshi_adb_start(video_port: u16, input_port: u16, serial: String) -> Syn
         .android
         .map(|device| device.speed)
         .unwrap_or(choshi_core::usb_inspector::UsbLinkSpeed::Unknown);
-    if let Err(err) =
-        choshi_core::lane::start(choshi_core::lane::LaneConfig { port: input_port, speed })
-    {
+    let lane = choshi_core::lane::LaneConfig {
+        serial: serial.clone(),
+        port: claim.input_port,
+        speed,
+    };
+    if let Err(err) = choshi_core::lane::start(lane) {
         log::warn!("choshi express lane did not start: {err}");
+        choshi_core::usb_bridge::stop(&serial);
+        choshi_core::session::release(&serial);
+        if choshi_core::session::claims().is_empty() {
+            choshi_core::display_lock::set_display_anchoring(false);
+        }
+        return SyncReturn(choshi_adb_error(
+            Some(&serial),
+            Some(claim.video_port),
+            Some(claim.input_port),
+            format!("express lane did not start: {err}"),
+        ));
     }
-    SyncReturn(status)
+
+    let mut value = match serde_json::from_str::<serde_json::Value>(&status.to_json()) {
+        Ok(value) => value,
+        Err(_) => serde_json::json!({}),
+    };
+    if let Some(object) = value.as_object_mut() {
+        object.insert("slot".to_owned(), serde_json::json!(claim.slot));
+        object.insert(
+            "display_instance".to_owned(),
+            serde_json::json!(claim.display_instance()),
+        );
+        object.insert(
+            "device_count".to_owned(),
+            serde_json::json!(choshi_core::session::claims().len()),
+        );
+    }
+    SyncReturn(value.to_string())
 }
 
-/// ChoshiDesk: stop the transport and drop its forwards.
-pub fn choshi_adb_stop() -> SyncReturn<String> {
-    choshi_core::lane::stop();
-    choshi_core::usb_bridge::stop();
-    choshi_core::display_lock::set_display_anchoring(false);
+/// ChoshiDesk: stop one transport and release its slot, or every transport
+/// when the serial is empty.
+pub fn choshi_adb_stop(serial: String) -> SyncReturn<String> {
+    let serial = serial.trim();
+    if serial.is_empty() {
+        choshi_core::lane::stop_all();
+        choshi_core::usb_bridge::stop_all();
+        choshi_core::session::clear();
+    } else {
+        choshi_core::lane::stop(serial);
+        choshi_core::usb_bridge::stop(serial);
+        choshi_core::session::release(serial);
+    }
+    if choshi_core::session::claims().is_empty() {
+        choshi_core::display_lock::set_display_anchoring(false);
+    }
     SyncReturn(choshi_core::usb_bridge::status_json())
 }
 
@@ -3439,7 +3531,7 @@ pub fn choshi_tablet_status() -> SyncReturn<String> {
     #[cfg(not(target_os = "android"))]
     {
         SyncReturn(format!(
-            r#"{{"state":"stopped","port":{},"telemetry_frames":0,"connections":0,"last_error":null}}"#,
+            r#"{{"serial":"local","state":"stopped","port":{},"telemetry_frames":0,"connections":0,"last_error":null}}"#,
             choshi_core::usb_bridge::DEFAULT_INPUT_PORT
         ))
     }

@@ -10,6 +10,7 @@
 //! connected, and the QoS layer then keeps its own controller.
 
 use std::{
+    collections::HashMap,
     io::{ErrorKind, Read},
     net::{SocketAddr, TcpStream},
     sync::{
@@ -43,8 +44,10 @@ const READ_CHUNK: usize = 512;
 /// stop the controller from capping the encoder with a stale target.
 const ACK_STALE_AFTER: Duration = Duration::from_millis(4 * ACK_INTERVAL_MS as u64);
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LaneConfig {
+    /// Device the lane belongs to; also the registry key.
+    pub serial: String,
     /// Local port that `adb forward` maps to the tablet's listener.
     pub port: u16,
     pub speed: UsbLinkSpeed,
@@ -53,6 +56,7 @@ pub struct LaneConfig {
 impl Default for LaneConfig {
     fn default() -> Self {
         Self {
+            serial: String::new(),
             port: crate::usb_bridge::DEFAULT_INPUT_PORT,
             speed: UsbLinkSpeed::Unknown,
         }
@@ -69,6 +73,7 @@ pub enum LaneState {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct LaneStatus {
+    pub serial: String,
     pub state: LaneState,
     pub port: u16,
     pub speed: UsbLinkSpeed,
@@ -82,6 +87,7 @@ pub struct LaneStatus {
 impl Default for LaneStatus {
     fn default() -> Self {
         Self {
+            serial: String::new(),
             state: LaneState::Stopped,
             port: LaneConfig::default().port,
             speed: UsbLinkSpeed::Unknown,
@@ -98,6 +104,8 @@ struct Shared {
     config: LaneConfig,
     stop: AtomicBool,
     status: Mutex<LaneStatus>,
+    target_kbps: AtomicU32,
+    sharp_frame: Mutex<SharpFrameGate>,
 }
 
 struct Lane {
@@ -105,15 +113,27 @@ struct Lane {
     worker: Option<JoinHandle<()>>,
 }
 
-static LANE: Mutex<Option<Lane>> = Mutex::new(None);
-static LAST_STATUS: Mutex<Option<LaneStatus>> = Mutex::new(None);
-static TARGET_KBPS: AtomicU32 = AtomicU32::new(0);
-static SHARP_FRAME: Mutex<SharpFrameGate> = Mutex::new(SharpFrameGate::new());
+static LANES: Mutex<Option<HashMap<String, Lane>>> = Mutex::new(None);
+static LAST_STATUS: Mutex<Option<HashMap<String, LaneStatus>>> = Mutex::new(None);
 
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+fn with_lanes<T>(f: impl FnOnce(&mut HashMap<String, Lane>) -> T) -> T {
+    let mut guard = lock(&LANES);
+    f(guard.get_or_insert_with(HashMap::new))
+}
+
+fn with_last_statuses<T>(f: impl FnOnce(&mut HashMap<String, LaneStatus>) -> T) -> T {
+    let mut guard = lock(&LAST_STATUS);
+    f(guard.get_or_insert_with(HashMap::new))
+}
+
+fn lane_snapshots() -> Vec<Arc<Shared>> {
+    with_lanes(|lanes| lanes.values().map(|lane| lane.shared.clone()).collect())
 }
 
 impl Shared {
@@ -135,10 +155,8 @@ pub struct LaneSession {
 
 impl LaneSession {
     pub fn new(speed: UsbLinkSpeed) -> Self {
-        let controller = BitrateController::for_link(speed);
-        TARGET_KBPS.store(controller.target_kbps(), Ordering::SeqCst);
         Self {
-            controller,
+            controller: BitrateController::for_link(speed),
             telemetry_frames: 0,
         }
     }
@@ -150,9 +168,11 @@ impl LaneSession {
             return None;
         };
         self.telemetry_frames += 1;
-        let target = self.controller.on_telemetry(telemetry.into());
-        TARGET_KBPS.store(target, Ordering::SeqCst);
-        Some(target)
+        Some(self.controller.on_telemetry(telemetry.into()))
+    }
+
+    pub fn target_kbps(&self) -> u32 {
+        self.controller.target_kbps()
     }
 
     pub fn telemetry_frames(&self) -> u64 {
@@ -160,95 +180,199 @@ impl LaneSession {
     }
 }
 
-/// Target the encoder should respect right now, or `0` when no telemetry has
-/// arrived on a live lane.
+/// Highest target any live lane currently requests, or `0` when no telemetry
+/// has arrived. The video QoS hook stays no-argument so the upstream service
+/// path is unchanged; with one wired device this is exactly its target.
 pub fn target_kbps() -> u32 {
-    TARGET_KBPS.load(Ordering::SeqCst)
+    lane_snapshots()
+        .iter()
+        .map(|lane| lane.target_kbps.load(Ordering::SeqCst))
+        .max()
+        .unwrap_or(0)
 }
 
 /// Returns `true` once per input pause, after [`crate::sharp_frame::IDLE_AFTER`]
 /// of silence. The video service answers it with one static refinement pass.
 pub fn take_sharp_frame_request() -> bool {
-    lock(&SHARP_FRAME).poll(std::time::Instant::now())
+    let now = std::time::Instant::now();
+    lane_snapshots()
+        .iter()
+        .any(|lane| lock(&lane.sharp_frame).poll(now))
 }
 
 pub fn start(config: LaneConfig) -> Result<LaneStatus> {
+    let serial = config.serial.trim();
+    if serial.is_empty() {
+        return Err(ChoshiError::Adb(
+            "express lane needs a device serial".to_owned(),
+        ));
+    }
     if config.port == 0 {
         return Err(ChoshiError::Adb("express lane port is zero".to_owned()));
     }
-
-    let mut guard = lock(&LANE);
-    if let Some(lane) = guard.as_ref() {
-        return Ok(lane.shared.snapshot());
+    let serial = serial.to_owned();
+    if let Some(status) = with_lanes(|lanes| lanes.get(&serial).map(|lane| lane.shared.snapshot()))
+    {
+        return Ok(status);
+    }
+    if with_lanes(|lanes| {
+        lanes
+            .values()
+            .any(|lane| lane.shared.config.port == config.port)
+    }) {
+        return Err(ChoshiError::Adb(format!(
+            "express port {} is already in use",
+            config.port
+        )));
     }
 
     let status = LaneStatus {
+        serial: serial.clone(),
         state: LaneState::Connecting,
         port: config.port,
         speed: config.speed,
         ..LaneStatus::default()
     };
+    let mut config = config;
+    config.serial = serial.clone();
     let shared = Arc::new(Shared {
         config,
         stop: AtomicBool::new(false),
         status: Mutex::new(status.clone()),
+        target_kbps: AtomicU32::new(0),
+        sharp_frame: Mutex::new(SharpFrameGate::new()),
     });
     let worker_shared = shared.clone();
     let worker = thread::Builder::new()
-        .name("choshi-lane".to_owned())
+        .name(format!("choshi-lane-{serial}"))
         .spawn(move || worker(worker_shared))?;
 
-    *guard = Some(Lane {
-        shared,
-        worker: Some(worker),
+    with_lanes(|lanes| {
+        lanes.insert(
+            serial.clone(),
+            Lane {
+                shared,
+                worker: Some(worker),
+            },
+        );
     });
-    *lock(&LAST_STATUS) = Some(status.clone());
+    with_last_statuses(|statuses| {
+        statuses.insert(serial, status.clone());
+    });
     Ok(status)
 }
 
-/// Stop the reader and drop the published target.
-pub fn stop() -> LaneStatus {
-    let lane = lock(&LANE).take();
-    let status = match lane {
-        Some(mut lane) => {
-            lane.shared.stop.store(true, Ordering::SeqCst);
-            if let Some(worker) = lane.worker.take() {
-                if worker.join().is_err() {
-                    log::warn!("choshi lane worker panicked");
-                }
-            }
-            lane.shared.update(|status| {
-                status.state = LaneState::Stopped;
-                status.target_kbps = 0;
-            });
-            lane.shared.snapshot()
-        }
-        None => lock(&LAST_STATUS).clone().unwrap_or_default(),
+/// Stop one device's reader and drop its published target.
+pub fn stop(serial: &str) -> LaneStatus {
+    let serial = serial.trim();
+    let Some(mut lane) = with_lanes(|lanes| lanes.remove(serial)) else {
+        return with_last_statuses(|statuses| statuses.get(serial).cloned()).unwrap_or_default();
     };
-    TARGET_KBPS.store(0, Ordering::SeqCst);
-    lock(&SHARP_FRAME).reset();
-    *lock(&LAST_STATUS) = Some(status.clone());
+    let status = shutdown(&mut lane);
+    with_last_statuses(|statuses| {
+        statuses.insert(serial.to_owned(), status.clone());
+    });
     status
 }
 
-pub fn status() -> LaneStatus {
-    if let Some(lane) = lock(&LANE).as_ref() {
-        return lane.shared.snapshot();
+pub fn stop_all() -> Vec<LaneStatus> {
+    let lanes: Vec<(String, Lane)> = with_lanes(|lanes| lanes.drain().collect());
+    let mut statuses = Vec::with_capacity(lanes.len());
+    for (serial, mut lane) in lanes {
+        let mut status = shutdown(&mut lane);
+        status.serial = serial.clone();
+        statuses.push(status);
     }
-    lock(&LAST_STATUS).clone().unwrap_or_default()
+    statuses.sort_by(|left, right| left.serial.cmp(&right.serial));
+    with_last_statuses(|last| {
+        for status in &statuses {
+            last.insert(status.serial.clone(), status.clone());
+        }
+    });
+    statuses
+}
+
+fn shutdown(lane: &mut Lane) -> LaneStatus {
+    lane.shared.stop.store(true, Ordering::SeqCst);
+    if let Some(worker) = lane.worker.take() {
+        if worker.join().is_err() {
+            log::warn!("choshi lane worker panicked");
+        }
+    }
+    lane.shared.target_kbps.store(0, Ordering::SeqCst);
+    lock(&lane.shared.sharp_frame).reset();
+    lane.shared.update(|status| {
+        status.state = LaneState::Stopped;
+        status.target_kbps = 0;
+    });
+    lane.shared.snapshot()
+}
+
+pub fn status_for(serial: &str) -> LaneStatus {
+    if let Some(status) = with_lanes(|lanes| lanes.get(serial).map(|lane| lane.shared.snapshot())) {
+        return status;
+    }
+    with_last_statuses(|statuses| statuses.get(serial).cloned()).unwrap_or_default()
+}
+
+pub fn status() -> LaneStatus {
+    let statuses = statuses();
+    statuses
+        .iter()
+        .find(|status| status.state != LaneState::Stopped)
+        .or_else(|| statuses.first())
+        .cloned()
+        .unwrap_or_default()
+}
+
+/// Every known lane, live or last-known, ordered by serial.
+pub fn statuses() -> Vec<LaneStatus> {
+    let mut merged = with_last_statuses(|statuses| statuses.clone());
+    let live: Vec<(String, LaneStatus)> = with_lanes(|lanes| {
+        lanes
+            .iter()
+            .map(|(serial, lane)| (serial.clone(), lane.shared.snapshot()))
+            .collect()
+    });
+    for (serial, status) in live {
+        merged.insert(serial, status);
+    }
+    let mut statuses: Vec<LaneStatus> = merged.into_values().collect();
+    statuses.sort_by(|left, right| left.serial.cmp(&right.serial));
+    statuses
 }
 
 pub fn status_json() -> String {
-    serialize(&status())
+    let primary = status();
+    let sessions = statuses();
+    let mut value = match serde_json::to_value(&primary) {
+        Ok(value) => value,
+        Err(err) => {
+            log::error!("failed to serialize express lane status: {err}");
+            return r#"{"state":"stopped","last_error":"serialization failed"}"#.to_owned();
+        }
+    };
+    if let Some(object) = value.as_object_mut() {
+        object.insert(
+            "sessions".to_owned(),
+            serde_json::to_value(&sessions).unwrap_or_else(|_| serde_json::json!([])),
+        );
+        object.insert("device_count".to_owned(), serde_json::json!(sessions.len()));
+    }
+    value.to_string()
 }
 
 pub fn start_json(config: LaneConfig) -> String {
+    let serial = config.serial.clone();
+    let port = config.port;
+    let speed = config.speed;
     match start(config) {
         Ok(status) => serialize(&status),
         Err(err) => serialize(&LaneStatus {
+            serial,
             state: LaneState::Stopped,
-            port: config.port,
-            speed: config.speed,
+            port,
+            speed,
             last_error: Some(err.to_string()),
             ..LaneStatus::default()
         }),
@@ -275,7 +399,7 @@ fn worker(shared: Arc<Shared>) {
                     status.last_error = None;
                 });
                 read_loop(&shared, stream);
-                TARGET_KBPS.store(0, Ordering::SeqCst);
+                shared.target_kbps.store(0, Ordering::SeqCst);
                 shared.update(|status| {
                     status.state = LaneState::Connecting;
                     status.target_kbps = 0;
@@ -302,6 +426,9 @@ fn read_loop(shared: &Arc<Shared>, mut stream: TcpStream) {
     }
 
     let mut session = LaneSession::new(shared.config.speed);
+    shared
+        .target_kbps
+        .store(session.target_kbps(), Ordering::SeqCst);
     let mut input = InputDispatch::new();
     let mut input_packets = 0u64;
     let mut input_error_logged = false;
@@ -316,13 +443,14 @@ fn read_loop(shared: &Arc<Shared>, mut stream: TcpStream) {
                 let mut moved = false;
                 let result = reader.push(&chunk[..count], |frame| match frame {
                     ExpressFrame::Telemetry(_) => {
-                        if session.on_frame(frame).is_some() {
+                        if let Some(target) = session.on_frame(frame) {
+                            shared.target_kbps.store(target, Ordering::SeqCst);
                             moved = true;
                         }
                     }
                     ExpressFrame::Input(packet) => {
                         input_packets += 1;
-                        lock(&SHARP_FRAME).note_input(std::time::Instant::now());
+                        lock(&shared.sharp_frame).note_input(std::time::Instant::now());
                         if let Err(err) = input.handle(&packet) {
                             if !input_error_logged {
                                 input_error_logged = true;
@@ -350,18 +478,18 @@ fn read_loop(shared: &Arc<Shared>, mut stream: TcpStream) {
         }
 
         if last_ack.elapsed() > ACK_STALE_AFTER {
-            TARGET_KBPS.store(0, Ordering::SeqCst);
+            shared.target_kbps.store(0, Ordering::SeqCst);
         }
 
         shared.update(|status| {
-            status.target_kbps = TARGET_KBPS.load(Ordering::SeqCst);
+            status.target_kbps = shared.target_kbps.load(Ordering::SeqCst);
             status.telemetry_frames = session.telemetry_frames();
             status.input_packets = input_packets;
         });
     }
     input.release_keys();
     crate::stylus::release_all();
-    lock(&SHARP_FRAME).reset();
+    lock(&shared.sharp_frame).reset();
 }
 
 fn sleep_unless_stopped(shared: &Shared, total: Duration) {
@@ -391,7 +519,7 @@ mod tests {
     fn telemetry_acks_drive_the_published_target() {
         let start = BitrateController::for_link(UsbLinkSpeed::High).target_kbps();
         let mut session = LaneSession::new(UsbLinkSpeed::High);
-        assert_eq!(target_kbps(), start);
+        assert_eq!(session.target_kbps(), start);
 
         let input = ExpressInputPacket::key(0x1E, 0, 1);
         assert_eq!(
@@ -399,7 +527,7 @@ mod tests {
             None,
             "the desktop never receives input on this lane"
         );
-        assert_eq!(target_kbps(), start);
+        assert_eq!(session.target_kbps(), start);
 
         let bytes = congested().encode();
         assert_eq!(bytes[0], TELEMETRY_KIND);
@@ -422,8 +550,48 @@ mod tests {
             .expect("split suffix");
 
         assert_eq!(targets, vec![11_550]);
-        assert_eq!(target_kbps(), 11_550);
+        assert_eq!(session.target_kbps(), 11_550);
         assert!(targets[0] < start);
         assert_eq!(session.telemetry_frames(), 1);
+        assert_eq!(target_kbps(), 0, "no live lane publishes a target");
+    }
+
+    fn free_port() -> u16 {
+        let listener = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))
+            .expect("ephemeral port");
+        listener.local_addr().expect("address").port()
+    }
+
+    fn config(serial: &str, port: u16) -> LaneConfig {
+        LaneConfig {
+            serial: serial.to_owned(),
+            port,
+            speed: UsbLinkSpeed::Unknown,
+        }
+    }
+
+    #[test]
+    fn lanes_are_keyed_by_serial_and_stop_independently() {
+        let first = start(config("first", free_port())).expect("first lane");
+        let second = start(config("second", free_port())).expect("second lane");
+        assert_eq!(first.serial, "first");
+        assert_eq!(second.serial, "second");
+        assert_eq!(first.port, config("first", first.port).port);
+
+        let repeated = start(config("first", first.port)).expect("same lane");
+        assert_eq!(repeated.serial, "first");
+        assert_eq!(repeated.port, first.port);
+
+        assert!(start(config("third", first.port)).is_err(), "port is owned");
+
+        let stopped = stop("first");
+        assert_eq!(stopped.state, LaneState::Stopped);
+        assert_eq!(status_for("first").state, LaneState::Stopped);
+        assert_eq!(status_for("second").serial, "second");
+        assert_ne!(status_for("second").state, LaneState::Stopped);
+
+        let all = stop_all();
+        assert_eq!(all.len(), 1);
+        assert_eq!(all[0].serial, "second");
     }
 }
