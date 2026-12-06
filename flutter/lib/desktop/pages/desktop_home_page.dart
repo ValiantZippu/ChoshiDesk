@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/common/choshi_links.dart';
+import 'package:flutter_hbb/common/choshi_session.dart';
 import 'package:flutter_hbb/common/choshi_theme.dart';
 import 'package:flutter_hbb/common/widgets/choshi_suite.dart';
 import 'package:flutter_hbb/common/widgets/custom_password.dart';
@@ -64,6 +65,10 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   int _choshiPollTick = 0;
   List<Map<String, dynamic>> _choshiPresets = [];
   Map<String, dynamic>? _choshiTarget;
+  List<ChoshiDeviceSession> _choshiDevices = const [];
+  String _choshiSelectedSerial = '';
+  String _choshiDeviceSignature = '';
+  Map<String, Map<String, dynamic>?> _choshiDeviceTargets = const {};
 
   final RxBool _block = false.obs;
 
@@ -99,6 +104,8 @@ class _DesktopHomePageState extends State<DesktopHomePage>
           laneKbps: _choshiLaneKbps,
           target: _choshiTarget,
           presets: _choshiPresets,
+          devices: _choshiDevices,
+          selectedSerial: _choshiSelectedSerial,
           localId: gFFI.serverModel.serverId.text,
         ),
         remotePage: buildRightPane(context),
@@ -108,6 +115,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         onStopLink: _choshiStopAdb,
         onInstallDisplay: _choshiInstallDisplay,
         onApplyPreset: _choshiApplyPreset,
+        onSelectDevice: _choshiSelectDevice,
         onPen: _choshiPenAt,
         onOpenSettings: () => DesktopTabPage.onAddSetting(),
       ),
@@ -455,7 +463,8 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                 compact: true,
                 filled: selected,
                 enabled: !_choshiBusy && target != null,
-                onPressed: () => _choshiApplyPreset(preset),
+                onPressed: () =>
+                    _choshiApplyPreset(_choshiSelectedSerial, preset),
               );
             }).toList(),
           ),
@@ -797,6 +806,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   void _choshiRefreshAll() {
     _choshiPollUsb();
     _choshiPollAdb();
+    _choshiPollSessions();
     _choshiPollLane();
     _choshiPollMonitors();
   }
@@ -843,6 +853,46 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     }
   }
 
+  void _choshiPollSessions() {
+    if (!mounted) return;
+    try {
+      final data = jsonDecode(bind.choshiSessions()) as Map<String, dynamic>;
+      final devices = (data['devices'] as List?)
+              ?.whereType<Map>()
+              .map((e) => ChoshiDeviceSession.fromJson(
+                    Map<String, dynamic>.from(e),
+                  ))
+              .toList() ??
+          const <ChoshiDeviceSession>[];
+      var selected = _choshiSelectedSerial;
+      if (!devices.any((device) => device.serial == selected)) {
+        selected = devices.isEmpty ? '' : devices.first.serial;
+      }
+      final signature = devices
+          .map((device) => '${device.serial}:${device.slot}:'
+              '${device.videoPort}:${device.inputPort}:'
+              '${device.panel?.widthPx}:${device.panel?.heightPx}:'
+              '${device.panel?.rotation}:${device.panel?.foldState}')
+          .join('|');
+      final selectionChanged = selected != _choshiSelectedSerial;
+      if (signature == _choshiDeviceSignature && !selectionChanged) return;
+      setState(() {
+        _choshiDevices = devices;
+        _choshiSelectedSerial = selected;
+        _choshiDeviceSignature = signature;
+      });
+      if (selectionChanged) _choshiPollMonitors();
+    } catch (e) {
+      debugPrint('choshi session poll: $e');
+    }
+  }
+
+  void _choshiSelectDevice(String serial) {
+    if (serial == _choshiSelectedSerial) return;
+    setState(() => _choshiSelectedSerial = serial);
+    _choshiPollMonitors();
+  }
+
   void _choshiPollLane() {
     if (!mounted) return;
     if (!_choshiAdbRunning) {
@@ -874,24 +924,52 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     }
   }
 
+  List<Map<String, dynamic>> _choshiPresetList(dynamic raw) {
+    return (raw as List?)
+            ?.whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList() ??
+        const <Map<String, dynamic>>[];
+  }
+
   void _choshiPollMonitors() {
     if (!mounted) return;
     try {
       final data =
           jsonDecode(bind.choshiDisplayMonitors()) as Map<String, dynamic>;
-      final rawTarget = data['target'];
-      final target =
-          rawTarget is Map ? Map<String, dynamic>.from(rawTarget) : null;
-      final presets = (data['presets'] as List?)
-              ?.whereType<Map>()
-              .map((e) => Map<String, dynamic>.from(e))
-              .toList() ??
-          const <Map<String, dynamic>>[];
+      final fallbackTarget = data['target'];
+      final fallbackPresets = _choshiPresetList(data['presets']);
+      final targets = <String, Map<String, dynamic>?>{};
+      var selectedTarget = fallbackTarget is Map
+          ? Map<String, dynamic>.from(fallbackTarget)
+          : null;
+      var selectedPresets = fallbackPresets;
+      var selectedFound = false;
+      for (final raw
+          in (data['devices'] as List?)?.whereType<Map>() ?? const <Map>[]) {
+        final serial = raw['serial']?.toString() ?? '';
+        final rawTarget = raw['target'];
+        final target =
+            rawTarget is Map ? Map<String, dynamic>.from(rawTarget) : null;
+        targets[serial] = target;
+        if (serial == _choshiSelectedSerial) {
+          selectedFound = true;
+          selectedTarget = target;
+          selectedPresets = _choshiPresetList(raw['presets']);
+        }
+      }
+      if (_choshiSelectedSerial.isEmpty || !selectedFound) {
+        selectedTarget = fallbackTarget is Map
+            ? Map<String, dynamic>.from(fallbackTarget)
+            : null;
+        selectedPresets = fallbackPresets;
+      }
       final supported = data['supported'] == true;
       final driverInstalled = data['driver_installed'] == true;
       setState(() {
-        _choshiTarget = target;
-        _choshiPresets = presets;
+        _choshiTarget = selectedTarget;
+        _choshiPresets = selectedPresets;
+        _choshiDeviceTargets = targets;
         _choshiDisplaySupported = supported;
         _choshiDriverInstalled = driverInstalled;
       });
@@ -900,8 +978,13 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     }
   }
 
-  void _choshiApplyPreset(Map<String, dynamic> preset) {
-    final device = _choshiTarget?['device_name']?.toString() ?? '';
+  void _choshiApplyPreset(String serial, Map<String, dynamic> preset) {
+    final selected = serial.isEmpty ? _choshiSelectedSerial : serial;
+    final target =
+        selected.isNotEmpty && _choshiDeviceTargets.containsKey(selected)
+            ? _choshiDeviceTargets[selected]
+            : _choshiTarget;
+    final device = target?['device_name']?.toString() ?? '';
     if (device.isEmpty) {
       setState(() => _choshiNote = 'no locked panel to resize');
       return;
@@ -916,9 +999,10 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         height: height,
         refreshHz: refresh,
       )) as Map<String, dynamic>;
+      final where = selected.isEmpty ? '' : ' on $selected';
       setState(() {
         _choshiNote = data['ok'] == true
-            ? 'mode applied · $width×$height @$refresh Hz'
+            ? 'mode applied$where · $width×$height @$refresh Hz'
             : 'mode failed: ${data['error'] ?? 'unknown'}';
       });
       _choshiPollMonitors();
@@ -960,20 +1044,24 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   }
 
   void _choshiStartAdb() {
+    final serial = _choshiSelectedSerial;
     _choshiRun(() {
-      final data = jsonDecode(bind.choshiAdbStart(serial: ''))
+      final data = jsonDecode(bind.choshiAdbStart(serial: serial))
           as Map<String, dynamic>;
       _applyChoshiAdb(data);
+      _choshiPollSessions();
       _choshiPollLane();
       _choshiPollMonitors();
     });
   }
 
   void _choshiStopAdb() {
+    final serial = _choshiSelectedSerial;
     _choshiRun(() {
-      final data =
-          jsonDecode(bind.choshiAdbStop(serial: '')) as Map<String, dynamic>;
+      final data = jsonDecode(bind.choshiAdbStop(serial: serial))
+          as Map<String, dynamic>;
       _applyChoshiAdb(data);
+      _choshiPollSessions();
       _choshiPollLane();
       _choshiPollMonitors();
     });
@@ -981,8 +1069,8 @@ class _DesktopHomePageState extends State<DesktopHomePage>
 
   void _choshiInstallDisplay() {
     _choshiRun(() {
-      final data =
-          jsonDecode(bind.choshiVirtualDisplayInstall()) as Map<String, dynamic>;
+      final data = jsonDecode(bind.choshiVirtualDisplayInstall())
+          as Map<String, dynamic>;
       setState(() {
         _choshiNote = data['ok'] == true
             ? (data['started'] == true
@@ -1337,7 +1425,10 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         _choshiPollTick++;
         if (_choshiPollTick % 2 == 0) _choshiPollUsb();
         if (_choshiPollTick % 3 == 0) _choshiPollAdb();
-        if (_choshiPollTick % 5 == 0) _choshiPollLane();
+        if (_choshiPollTick % 5 == 0) {
+          _choshiPollSessions();
+          _choshiPollLane();
+        }
         if (_choshiPollTick % 10 == 0) _choshiPollMonitors();
       }
       if (watchIsCanScreenRecording) {

@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/common/choshi_links.dart';
+import 'package:flutter_hbb/common/choshi_session.dart';
 import 'package:flutter_hbb/common/choshi_theme.dart';
 import 'package:flutter_hbb/common/widgets/choshi_suite.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
@@ -83,6 +84,8 @@ class ChoshiLinkSnapshot {
     required this.laneKbps,
     required this.target,
     required this.presets,
+    required this.devices,
+    required this.selectedSerial,
     required this.localId,
   });
 
@@ -98,9 +101,18 @@ class ChoshiLinkSnapshot {
   final int laneKbps;
   final Map<String, dynamic>? target;
   final List<Map<String, dynamic>> presets;
+  final List<ChoshiDeviceSession> devices;
+  final String selectedSerial;
   final String localId;
 
   bool get displayActive => target != null;
+
+  ChoshiDeviceSession? get selectedDevice {
+    for (final device in devices) {
+      if (device.serial == selectedSerial) return device;
+    }
+    return devices.isEmpty ? null : devices.first;
+  }
 
   String get usbSummary {
     if (!usbConnected) return 'Cable not detected';
@@ -144,6 +156,7 @@ class ChoshiDesktopShell extends StatefulWidget {
     required this.onStopLink,
     required this.onInstallDisplay,
     required this.onApplyPreset,
+    required this.onSelectDevice,
     required this.onPen,
     required this.onOpenSettings,
   }) : super(key: key);
@@ -155,7 +168,8 @@ class ChoshiDesktopShell extends StatefulWidget {
   final VoidCallback onStartLink;
   final VoidCallback onStopLink;
   final VoidCallback onInstallDisplay;
-  final ValueChanged<Map<String, dynamic>> onApplyPreset;
+  final void Function(String serial, Map<String, dynamic> preset) onApplyPreset;
+  final ValueChanged<String> onSelectDevice;
   final void Function(
     double x,
     double y,
@@ -195,7 +209,9 @@ class _ChoshiDesktopShellState extends State<ChoshiDesktopShell> {
   void didUpdateWidget(covariant ChoshiDesktopShell oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.link.target != widget.link.target) {
-      _syncSizeFields();
+      _syncSizeFields(
+        force: oldWidget.link.selectedSerial != widget.link.selectedSerial,
+      );
     }
   }
 
@@ -219,15 +235,15 @@ class _ChoshiDesktopShellState extends State<ChoshiDesktopShell> {
     }
   }
 
-  void _syncSizeFields() {
+  void _syncSizeFields({bool force = false}) {
     final t = widget.link.target;
     if (t == null) return;
     final w = (t['width'] as num?)?.toInt();
     final h = (t['height'] as num?)?.toInt();
-    if (w != null && _widthController.text.isEmpty) {
+    if (w != null && (force || _widthController.text.isEmpty)) {
       _widthController.text = '$w';
     }
-    if (h != null && _heightController.text.isEmpty) {
+    if (h != null && (force || _heightController.text.isEmpty)) {
       _heightController.text = '$h';
     }
   }
@@ -404,7 +420,6 @@ class _ChoshiDesktopShellState extends State<ChoshiDesktopShell> {
   }
 
   Widget _buildSidebar(ChoshiPalette palette) {
-    final target = widget.link.target;
     return Container(
       width: 252,
       decoration: BoxDecoration(
@@ -488,21 +503,27 @@ class _ChoshiDesktopShellState extends State<ChoshiDesktopShell> {
             detail: 'This PC',
             active: true,
           ),
-          if (target != null)
-            _SidebarDevice(
-              icon: Icons.desktop_windows_outlined,
-              title: 'Choshi display',
-              detail: widget.link.resolutionLabel,
-              active: true,
-            ),
-          if (widget.link.usbConnected)
+          for (final device in widget.link.devices)
             _SidebarDevice(
               icon: Icons.tablet_android_outlined,
-              title: 'Android tablet',
-              detail: widget.link.adbRunning ? 'Linked' : 'Cable detected',
-              active: true,
+              title: device.title,
+              detail: device.detail,
+              active: device.serial == widget.link.selectedSerial,
+              onTap: () => widget.onSelectDevice(device.serial),
+            ),
+          if (widget.link.devices.isEmpty && widget.link.usbConnected)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 7, 16, 7),
+              child: Text(
+                'Tablet detected. Start the link to claim its display slot.',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  height: 1.45,
+                  color: palette.textMuted,
+                ),
+              ),
             )
-          else
+          else if (widget.link.devices.isEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 7, 16, 7),
               child: Text(
@@ -1049,7 +1070,10 @@ class _ChoshiDesktopShellState extends State<ChoshiDesktopShell> {
                   selected: selected,
                   onTap: target == null || link.busy
                       ? null
-                      : () => widget.onApplyPreset(preset),
+                      : () => widget.onApplyPreset(
+                            widget.link.selectedSerial,
+                            preset,
+                          ),
                 );
               }).toList(),
             ),
@@ -1057,7 +1081,7 @@ class _ChoshiDesktopShellState extends State<ChoshiDesktopShell> {
           Text(
             target == null
                 ? 'The tablet is matched automatically once the display is added.'
-                : 'Sizes are 16:10 to match the tablet panel.',
+                : 'Sizes follow the panel the tablet reported.',
             style: TextStyle(fontSize: 11.5, color: palette.textMuted),
           ),
         ],
@@ -1402,19 +1426,35 @@ class _ChoshiDesktopShellState extends State<ChoshiDesktopShell> {
     Map<String, dynamic>? target,
   ) {
     final presets = widget.link.presets;
+    final device = widget.link.selectedDevice;
+    final panel = device?.panel;
+    final subtitle = device == null
+        ? (target == null ? 'Not attached' : widget.link.resolutionLabel)
+        : '${device.title} · '
+            '${target == null ? 'not attached' : widget.link.resolutionLabel}';
     return _Panel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _PanelHeader(
             title: 'Tablet display',
-            subtitle:
-                target == null ? 'Not attached' : widget.link.resolutionLabel,
+            subtitle: subtitle,
             trailing: _StatusPill(
               label: target == null ? 'Off' : 'On',
               active: target != null,
             ),
           ),
+          if (device != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Editing ${device.slotLabel} · ${device.portLabel}',
+              style: TextStyle(
+                fontFamily: ChoshiFonts.mono,
+                fontSize: 10,
+                color: palette.textMuted,
+              ),
+            ),
+          ],
           const SizedBox(height: 14),
           Text(
             'Sizes',
@@ -1451,7 +1491,10 @@ class _ChoshiDesktopShellState extends State<ChoshiDesktopShell> {
                     detail: '$w x $h at $hz Hz',
                     selected: selected,
                     enabled: target != null && !widget.link.busy,
-                    onTap: () => widget.onApplyPreset(preset),
+                    onTap: () => widget.onApplyPreset(
+                      widget.link.selectedSerial,
+                      preset,
+                    ),
                   ),
                 );
               }).toList(),
@@ -1495,8 +1538,11 @@ class _ChoshiDesktopShellState extends State<ChoshiDesktopShell> {
           ),
           const SizedBox(height: 10),
           Text(
-            'Keep a 16:10 shape for the sharpest fit. A non-matching size is '
-            'letterboxed by the tablet.',
+            panel == null
+                ? 'The tablet has not reported its panel yet; the fallback '
+                    'mode is listed until it does.'
+                : 'The tablet reported ${panel.orientation} ${panel.label}. '
+                    'A non-matching size is letterboxed.',
             style: TextStyle(
               fontSize: 11,
               height: 1.45,
@@ -1516,7 +1562,7 @@ class _ChoshiDesktopShellState extends State<ChoshiDesktopShell> {
       return;
     }
     final hz = (widget.link.target?['refresh_hz'] as num?)?.toInt() ?? 60;
-    widget.onApplyPreset({
+    widget.onApplyPreset(widget.link.selectedSerial, {
       'width': w,
       'height': h,
       'refresh_hz': hz,
@@ -2860,64 +2906,69 @@ class _SidebarDevice extends StatelessWidget {
     required this.title,
     required this.detail,
     required this.active,
+    this.onTap,
   });
 
   final IconData icon;
   final String title;
   final String detail;
   final bool active;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final palette = ChoshiPalette.of(context);
-    return Container(
+    return _HoverSurface(
+      onTap: onTap,
       margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
-      decoration: BoxDecoration(
-        color: active ? palette.surfaceInteractive : Colors.transparent,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            icon,
-            size: 16,
-            color: active ? palette.textSecondary : palette.textMuted,
-          ),
-          const SizedBox(width: 9),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: active ? palette.textPrimary : palette.textMuted,
-                  ),
-                ),
-                const SizedBox(height: 1),
-                Text(
-                  detail,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    color: palette.textMuted,
-                  ),
-                ),
-              ],
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
+        decoration: BoxDecoration(
+          color: active ? palette.surfaceInteractive : Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              icon,
+              size: 16,
+              color: active ? palette.textSecondary : palette.textMuted,
             ),
-          ),
-          ChoshiDot(
-            active: active,
-            size: 5,
-            color: active ? palette.textSecondary : null,
-          ),
-        ],
+            const SizedBox(width: 9),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: active ? palette.textPrimary : palette.textMuted,
+                    ),
+                  ),
+                  const SizedBox(height: 1),
+                  Text(
+                    detail,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      color: palette.textMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            ChoshiDot(
+              active: active,
+              size: 5,
+              color: active ? palette.textSecondary : null,
+            ),
+          ],
+        ),
       ),
     );
   }
