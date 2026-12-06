@@ -7,11 +7,12 @@
 //!
 //! The tablet samples its inbound video queue, the path RTT and the drop rate
 //! every [`crate::bitrate::ACK_INTERVAL_MS`] ms and returns one telemetry frame
-//! over the same `adb` USB transport that carries the video. Telemetry shares
-//! the 20-byte record but uses its own kind byte ([`TELEMETRY_KIND`]);
-//! [`decode_express`] dispatches input and telemetry onto [`ExpressFrame`].
+//! over the same `adb` USB transport that carries the video. Telemetry and the
+//! panel report share the 20-byte record but use their own kind bytes
+//! ([`TELEMETRY_KIND`] and [`PANEL_KIND`]); [`decode_express`] dispatches input,
+//! telemetry and panel frames onto [`ExpressFrame`].
 
-use crate::{ChoshiError, Result};
+use crate::{panel::PanelMetrics, ChoshiError, Result};
 
 /// Wire size of one express input packet.
 pub const EXPRESS_PACKET_LEN: usize = 20;
@@ -278,11 +279,131 @@ impl ExpressTelemetry {
     }
 }
 
+/// Kind byte of one panel report. The tablet sends it before the first
+/// telemetry ACK and again whenever rotation or fold state changes.
+pub const PANEL_KIND: u8 = 5;
+
+/// Fold-state codes carried by [`ExpressPanel`].
+pub mod fold {
+    pub const NONE: u8 = 0;
+    pub const FOLDED: u8 = 1;
+    pub const HALF_OPENED: u8 = 2;
+    pub const UNFOLDED: u8 = 3;
+    pub const UNKNOWN: u8 = 4;
+}
+
+/// One 20-byte panel report. Values are the panel's natural pixel size and
+/// rotation, not the already-swapped window size, so the desktop derives the
+/// current mode exactly as [`PanelMetrics::mode`] does.
+#[repr(C, packed)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ExpressPanel {
+    pub width: u16,
+    pub height: u16,
+    pub density_dpi: u16,
+    pub rotation: u16,
+    pub foldable: u8,
+    pub fold_state: u8,
+}
+
+impl ExpressPanel {
+    pub const WIRE_LEN: usize = EXPRESS_PACKET_LEN;
+
+    pub fn from_metrics(metrics: &PanelMetrics) -> Result<Self> {
+        metrics.validate()?;
+        let width = u16::try_from(metrics.width_px)
+            .map_err(|_| ChoshiError::InvalidPanel("width exceeds 65535".to_owned()))?;
+        let height = u16::try_from(metrics.height_px)
+            .map_err(|_| ChoshiError::InvalidPanel("height exceeds 65535".to_owned()))?;
+        let density_dpi = u16::try_from(metrics.density_dpi)
+            .map_err(|_| ChoshiError::InvalidPanel("density exceeds 65535".to_owned()))?;
+        let fold_state = if metrics.is_foldable {
+            fold_code(metrics.fold_state.as_deref())
+        } else {
+            fold::NONE
+        };
+        Ok(Self {
+            width,
+            height,
+            density_dpi,
+            rotation: metrics.rotation,
+            foldable: u8::from(metrics.is_foldable),
+            fold_state,
+        })
+    }
+
+    pub fn encode(&self) -> [u8; Self::WIRE_LEN] {
+        let mut out = [0u8; Self::WIRE_LEN];
+        out[0] = PANEL_KIND;
+        out[1..3].copy_from_slice(&self.width.to_le_bytes());
+        out[3..5].copy_from_slice(&self.height.to_le_bytes());
+        out[5..7].copy_from_slice(&self.density_dpi.to_le_bytes());
+        out[7..9].copy_from_slice(&self.rotation.to_le_bytes());
+        out[9] = self.foldable;
+        out[10] = self.fold_state;
+        out
+    }
+
+    pub fn decode(bytes: &[u8]) -> Result<Self> {
+        if bytes.len() != Self::WIRE_LEN || bytes[0] != PANEL_KIND {
+            return Err(ChoshiError::InvalidPacket);
+        }
+        let panel = Self {
+            width: le_u16(bytes, 1),
+            height: le_u16(bytes, 3),
+            density_dpi: le_u16(bytes, 5),
+            rotation: le_u16(bytes, 7),
+            foldable: bytes[9],
+            fold_state: bytes[10],
+        };
+        if !matches!(panel.rotation, 0 | 90 | 180 | 270)
+            || panel.foldable > 1
+            || panel.fold_state > fold::UNKNOWN
+            || (panel.foldable == 0 && panel.fold_state != fold::NONE)
+        {
+            return Err(ChoshiError::InvalidPacket);
+        }
+        Ok(panel)
+    }
+
+    pub fn to_metrics(&self) -> Result<PanelMetrics> {
+        let fold_state = match self.fold_state {
+            fold::NONE => None,
+            fold::FOLDED => Some("folded".to_owned()),
+            fold::HALF_OPENED => Some("half_opened".to_owned()),
+            fold::UNFOLDED => Some("unfolded".to_owned()),
+            fold::UNKNOWN => Some("unknown".to_owned()),
+            _ => return Err(ChoshiError::InvalidPacket),
+        };
+        let metrics = PanelMetrics {
+            width_px: self.width as u32,
+            height_px: self.height as u32,
+            density_dpi: self.density_dpi as u32,
+            rotation: self.rotation,
+            is_foldable: self.foldable != 0,
+            fold_state,
+        };
+        metrics.validate()?;
+        Ok(metrics)
+    }
+}
+
+fn fold_code(state: Option<&str>) -> u8 {
+    match state.map(str::to_ascii_lowercase).as_deref() {
+        Some("folded") => fold::FOLDED,
+        Some("half_opened" | "half-opened") => fold::HALF_OPENED,
+        Some("unfolded") => fold::UNFOLDED,
+        Some("unknown") | None => fold::UNKNOWN,
+        Some(_) => fold::UNKNOWN,
+    }
+}
+
 /// One frame received on the express lane.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ExpressFrame {
     Input(ExpressInputPacket),
     Telemetry(ExpressTelemetry),
+    Panel(ExpressPanel),
 }
 
 /// Dispatches a 20-byte express frame by its kind byte.
@@ -290,10 +411,10 @@ pub fn decode_express(bytes: &[u8]) -> Result<ExpressFrame> {
     if bytes.len() != EXPRESS_PACKET_LEN {
         return Err(ChoshiError::InvalidPacket);
     }
-    if bytes[0] == TELEMETRY_KIND {
-        ExpressTelemetry::decode(bytes).map(ExpressFrame::Telemetry)
-    } else {
-        ExpressInputPacket::decode(bytes).map(ExpressFrame::Input)
+    match bytes[0] {
+        TELEMETRY_KIND => ExpressTelemetry::decode(bytes).map(ExpressFrame::Telemetry),
+        PANEL_KIND => ExpressPanel::decode(bytes).map(ExpressFrame::Panel),
+        _ => ExpressInputPacket::decode(bytes).map(ExpressFrame::Input),
     }
 }
 
@@ -400,6 +521,56 @@ mod tests {
     }
 
     #[test]
+    fn panel_frame_round_trips_in_twenty_bytes() {
+        let metrics = PanelMetrics {
+            width_px: 2560,
+            height_px: 1600,
+            density_dpi: 264,
+            rotation: 0,
+            is_foldable: true,
+            fold_state: Some("folded".to_owned()),
+        };
+        let panel = ExpressPanel::from_metrics(&metrics).expect("valid metrics");
+        let bytes = panel.encode();
+        assert_eq!(bytes.len(), EXPRESS_PACKET_LEN);
+        assert_eq!(bytes[0], PANEL_KIND);
+        let decoded = ExpressPanel::decode(&bytes).expect("valid panel frame");
+        assert_eq!(decoded, panel);
+        assert_eq!(decoded.to_metrics().expect("metrics"), metrics);
+    }
+
+    #[test]
+    fn panel_frame_rejects_bad_rotation_and_fold_state() {
+        let metrics = PanelMetrics {
+            width_px: 2400,
+            height_px: 1080,
+            density_dpi: 420,
+            rotation: 0,
+            is_foldable: false,
+            fold_state: None,
+        };
+        let valid = ExpressPanel::from_metrics(&metrics).expect("valid metrics");
+        let mut bytes = valid.encode();
+        bytes[7..9].copy_from_slice(&45u16.to_le_bytes());
+        assert!(ExpressPanel::decode(&bytes).is_err());
+        bytes[7..9].copy_from_slice(&0u16.to_le_bytes());
+        bytes[9] = 1;
+        bytes[10] = fold::HALF_OPENED;
+        assert!(ExpressPanel::decode(&bytes).is_ok());
+        bytes[9] = 0;
+        assert!(
+            ExpressPanel::decode(&bytes).is_err(),
+            "a non-foldable panel cannot report a fold state"
+        );
+        let tiny = PanelMetrics {
+            width_px: 100,
+            height_px: 100,
+            ..metrics
+        };
+        assert!(ExpressPanel::from_metrics(&tiny).is_err());
+    }
+
+    #[test]
     fn express_frames_dispatch_by_kind() {
         let input = ExpressInputPacket::key(0x1E, flags::RELEASE, 7);
         assert_eq!(
@@ -415,6 +586,21 @@ mod tests {
         assert_eq!(
             decode_express(&telemetry.encode()).expect("telemetry frame"),
             ExpressFrame::Telemetry(telemetry)
+        );
+        let panel = PanelMetrics {
+            width_px: 2400,
+            height_px: 1080,
+            density_dpi: 420,
+            rotation: 90,
+            is_foldable: true,
+            fold_state: Some("half_opened".to_owned()),
+        };
+        let encoded = ExpressPanel::from_metrics(&panel)
+            .expect("panel report")
+            .encode();
+        assert_eq!(
+            decode_express(&encoded).expect("panel frame"),
+            ExpressFrame::Panel(ExpressPanel::from_metrics(&panel).expect("panel report"))
         );
         assert!(
             ExpressTelemetry::decode(&input.encode()).is_err(),

@@ -29,7 +29,8 @@ use serde::Serialize;
 
 use crate::{
     bitrate::ACK_INTERVAL_MS,
-    input_lane::{ExpressInputPacket, ExpressTelemetry},
+    input_lane::{ExpressInputPacket, ExpressPanel, ExpressTelemetry},
+    panel::PanelMetrics,
     Result,
 };
 
@@ -272,9 +273,11 @@ fn socket_rtt_ms(_stream: &TcpStream) -> Option<u16> {
 struct Shared {
     stop: AtomicBool,
     status: Mutex<TabletLaneStatus>,
-    /// Both the telemetry loop and [`send_input`] write through this handle, so
-    /// two 20-byte records can never interleave on the wire.
+    /// The telemetry loop, [`send_input`] and [`send_panel`] all write through
+    /// this handle, so two 20-byte records can never interleave on the wire.
     writer: Mutex<Option<TcpStream>>,
+    /// Latest panel report, resent when the desktop reconnects.
+    last_panel: Mutex<Option<PanelMetrics>>,
     feed: Feed,
 }
 
@@ -285,6 +288,8 @@ struct TabletLane {
 
 static TABLET: Mutex<Option<HashMap<String, TabletLane>>> = Mutex::new(None);
 static LAST_STATUS: Mutex<Option<HashMap<String, TabletLaneStatus>>> = Mutex::new(None);
+/// A panel report that arrived before `main_init` started the tablet lane.
+static PENDING_PANEL: Mutex<Option<PanelMetrics>> = Mutex::new(None);
 
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex
@@ -348,6 +353,7 @@ pub fn start(config: TabletLaneConfig) -> Result<TabletLaneStatus> {
         stop: AtomicBool::new(false),
         status: Mutex::new(status.clone()),
         writer: Mutex::new(None),
+        last_panel: Mutex::new(lock(&PENDING_PANEL).take()),
         feed: Feed::default(),
     });
     let worker_shared = shared.clone();
@@ -498,6 +504,24 @@ pub fn send_input(packet: &ExpressInputPacket) -> Result<bool> {
     write_packet(&shared, &packet.encode())
 }
 
+/// Records and sends the panel report. The report is kept when no desktop is
+/// connected and resent as the first frame of the next connection.
+pub fn send_panel(panel: PanelMetrics) -> Result<bool> {
+    send_panel_for("", panel)
+}
+
+/// Device-keyed form used by tests and by any future multi-panel tablet host.
+pub fn send_panel_for(serial: &str, panel: PanelMetrics) -> Result<bool> {
+    let frame = ExpressPanel::from_metrics(&panel)?;
+    let key = lane_key(serial);
+    let Some(shared) = with_lanes(|lanes| lanes.get(&key).map(|lane| lane.shared.clone())) else {
+        *lock(&PENDING_PANEL) = Some(panel);
+        return Ok(false);
+    };
+    *lock(&shared.last_panel) = Some(panel);
+    write_packet(&shared, &frame.encode())
+}
+
 fn write_packet(shared: &Arc<Shared>, bytes: &[u8]) -> Result<bool> {
     let mut writer = lock(&shared.writer);
     match writer.as_mut() {
@@ -538,6 +562,20 @@ fn run(shared: Arc<Shared>, listener: TcpListener) {
                     status.connections = status.connections.saturating_add(1);
                     status.last_error = None;
                 });
+                let last_panel = lock(&shared.last_panel).clone();
+                if let Some(panel) = last_panel {
+                    match ExpressPanel::from_metrics(&panel) {
+                        Ok(frame) => {
+                            if let Err(err) = write_packet(&shared, &frame.encode()) {
+                                shared.update(|status| status.last_error = Some(err.to_string()));
+                                *lock(&shared.writer) = None;
+                                shared.update(|status| status.state = TabletLaneState::Listening);
+                                continue;
+                            }
+                        }
+                        Err(err) => log::warn!("stored panel report is invalid: {err}"),
+                    }
+                }
                 stream_telemetry(&shared, &stream);
                 *lock(&shared.writer) = None;
                 shared.update(|status| status.state = TabletLaneState::Listening);
@@ -598,6 +636,12 @@ mod tests {
     use std::io::Read;
     use std::net::TcpStream as Client;
 
+    fn read_frame(stream: &mut Client) -> ExpressFrame {
+        let mut frame = [0u8; 20];
+        stream.read_exact(&mut frame).expect("express frame");
+        decode_express(&frame).expect("valid frame")
+    }
+
     fn read_telemetry(stream: &mut Client) -> ExpressTelemetry {
         let mut frame = [0u8; 20];
         stream.read_exact(&mut frame).expect("telemetry frame");
@@ -608,8 +652,25 @@ mod tests {
         }
     }
 
+    fn panel(rotation: u16) -> PanelMetrics {
+        PanelMetrics {
+            width_px: 2400,
+            height_px: 1080,
+            density_dpi: 420,
+            rotation,
+            is_foldable: true,
+            fold_state: Some("half_opened".to_owned()),
+        }
+    }
+
     #[test]
     fn lane_streams_one_telemetry_ack_per_interval() {
+        let initial_panel = panel(0);
+        assert!(
+            !send_panel(initial_panel.clone()).expect("queue panel report"),
+            "a report that arrives before the lane starts is kept"
+        );
+
         let bound = start(TabletLaneConfig {
             serial: String::new(),
             port: 0,
@@ -639,6 +700,15 @@ mod tests {
         client
             .set_read_timeout(Some(Duration::from_secs(2)))
             .expect("read timeout");
+
+        match read_frame(&mut client) {
+            ExpressFrame::Panel(reported) => assert_eq!(
+                reported.to_metrics().expect("panel metrics"),
+                initial_panel,
+                "the first frame describes the panel"
+            ),
+            other => panic!("expected the panel report, got {other:?}"),
+        }
 
         let first = read_telemetry(&mut client);
         let (seq, queue_delay_ms, loss_permille) =
@@ -676,6 +746,20 @@ mod tests {
         let (kind, x, y) = (injected.kind, injected.x, injected.y);
         assert_eq!(kind, InputKind::Pen);
         assert_eq!((x, y), (77, 88));
+
+        let rotated = panel(90);
+        assert!(
+            send_panel(rotated.clone()).expect("send panel report"),
+            "a connected lane writes immediately"
+        );
+        let mut updated = None;
+        for _ in 0..20 {
+            if let ExpressFrame::Panel(reported) = read_frame(&mut client) {
+                updated = Some(reported.to_metrics().expect("panel metrics"));
+                break;
+            }
+        }
+        assert_eq!(updated, Some(rotated), "rotation updates mid-session");
 
         let stopped = stop("");
         assert_eq!(stopped.state, TabletLaneState::Stopped);

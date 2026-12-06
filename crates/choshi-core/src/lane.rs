@@ -458,6 +458,17 @@ fn read_loop(shared: &Arc<Shared>, mut stream: TcpStream) {
                             }
                         }
                     }
+                    ExpressFrame::Panel(panel) => match panel.to_metrics() {
+                        Ok(metrics) => {
+                            if crate::session::set_panel(&shared.config.serial, metrics).is_none() {
+                                log::trace!(
+                                    "panel report for unclaimed device {}",
+                                    shared.config.serial
+                                );
+                            }
+                        }
+                        Err(err) => log::trace!("discarding invalid panel report: {err}"),
+                    },
                 });
                 if let Err(err) = result {
                     // Peers disagree on the protocol; a new connection is the

@@ -3195,6 +3195,29 @@ pub mod server_side {
         jboolean::from(crate::server::is_clipboard_service_ok())
     }
 
+    /// Receives the tablet's natural panel size, rotation and fold state from
+    /// `ChoshiPanelReporter`; the express lane forwards it to the desktop.
+    #[no_mangle]
+    pub unsafe extern "system" fn Java_ffi_FFI_choshiPanelMetrics(
+        mut env: JNIEnv,
+        _class: JClass,
+        metrics: JString,
+    ) {
+        let Ok(json) = env.get_string(&metrics) else {
+            log::warn!("panel metrics were not valid UTF-16");
+            return;
+        };
+        let json: String = json.into();
+        match choshi_core::panel::parse_metrics(&json) {
+            Ok(panel) => {
+                if let Err(err) = choshi_core::tablet_lane::send_panel(panel) {
+                    log::warn!("failed to send panel metrics: {err}");
+                }
+            }
+            Err(err) => log::warn!("ignoring invalid panel metrics: {err}"),
+        }
+    }
+
     /// Keeps `enable-keyboard` in step with InputService when the Flutter UI is not running.
     #[no_mangle]
     pub unsafe extern "system" fn Java_ffi_FFI_setInputServiceOpen(

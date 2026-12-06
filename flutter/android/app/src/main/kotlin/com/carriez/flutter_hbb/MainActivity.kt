@@ -15,6 +15,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.content.ClipboardManager
+import android.content.res.Configuration
 import android.os.Bundle
 import android.os.Build
 import android.os.IBinder
@@ -35,6 +36,7 @@ import androidx.annotation.RequiresApi
 import org.json.JSONArray
 import org.json.JSONObject
 import com.hjq.permissions.XXPermissions
+import com.carriez.flutter_hbb.choshi.ChoshiPanelReporter
 import com.carriez.flutter_hbb.choshi.ChoshiVideoPlugin
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.android.FlutterView
@@ -104,6 +106,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onResume() {
         super.onResume()
+        ChoshiPanelReporter.start(this)
         val inputPer = InputService.isOpen
         activity.runOnUiThread {
             flutterMethodChannel?.invokeMethod(
@@ -111,6 +114,16 @@ class MainActivity : FlutterActivity() {
                 mapOf("name" to "input", "value" to inputPer.toString())
             )
         }
+    }
+
+    override fun onPause() {
+        ChoshiPanelReporter.stop()
+        super.onPause()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        ChoshiPanelReporter.report()
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
