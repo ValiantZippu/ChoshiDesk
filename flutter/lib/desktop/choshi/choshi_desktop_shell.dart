@@ -10,16 +10,27 @@ import 'package:flutter_hbb/common/choshi_links.dart';
 import 'package:flutter_hbb/common/choshi_session.dart';
 import 'package:flutter_hbb/common/choshi_theme.dart';
 import 'package:flutter_hbb/common/widgets/choshi_suite.dart';
+import 'package:flutter_hbb/desktop/choshi/choshi_device_panel.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-enum ChoshiDesktopSection { home, displays, pen, setup, remote, settings }
+enum ChoshiDesktopSection {
+  home,
+  device,
+  displays,
+  pen,
+  setup,
+  remote,
+  settings
+}
 
 extension ChoshiDesktopSectionInfo on ChoshiDesktopSection {
   String get label {
     switch (this) {
       case ChoshiDesktopSection.home:
         return 'Home';
+      case ChoshiDesktopSection.device:
+        return 'Device';
       case ChoshiDesktopSection.displays:
         return 'Displays';
       case ChoshiDesktopSection.pen:
@@ -37,6 +48,8 @@ extension ChoshiDesktopSectionInfo on ChoshiDesktopSection {
     switch (this) {
       case ChoshiDesktopSection.home:
         return 'Your desk at a glance';
+      case ChoshiDesktopSection.device:
+        return 'Size, picture and input for one tablet';
       case ChoshiDesktopSection.displays:
         return 'Size, layout and orientation';
       case ChoshiDesktopSection.pen:
@@ -54,6 +67,8 @@ extension ChoshiDesktopSectionInfo on ChoshiDesktopSection {
     switch (this) {
       case ChoshiDesktopSection.home:
         return Icons.home_outlined;
+      case ChoshiDesktopSection.device:
+        return Icons.tune;
       case ChoshiDesktopSection.displays:
         return Icons.desktop_windows_outlined;
       case ChoshiDesktopSection.pen:
@@ -364,6 +379,12 @@ class _ChoshiDesktopShellState extends State<ChoshiDesktopShell> {
             onTap: () => _go(ChoshiDesktopSection.home),
           ),
           _RailButton(
+            icon: Icons.tune,
+            label: 'Device',
+            selected: _section == ChoshiDesktopSection.device,
+            onTap: () => _go(ChoshiDesktopSection.device),
+          ),
+          _RailButton(
             icon: Icons.desktop_windows_outlined,
             label: 'Displays',
             selected: _section == ChoshiDesktopSection.displays,
@@ -622,6 +643,7 @@ class _ChoshiDesktopShellState extends State<ChoshiDesktopShell> {
             index: _section.index,
             children: [
               _scroll(_buildHome(palette)),
+              _scroll(_buildDevice(palette)),
               _scroll(_buildDisplays(palette)),
               _scroll(_buildPen(palette)),
               _scroll(_buildSetup(palette)),
@@ -781,13 +803,18 @@ class _ChoshiDesktopShellState extends State<ChoshiDesktopShell> {
             : link.driverInstalled
                 ? 'Installed'
                 : 'Not installed';
+    final needsAdmin = _installNeedsAdmin(link.note);
     final displayDetail = !link.displaySupported
         ? 'The virtual display is available on Windows 10 2004 and newer.'
-        : link.displayActive
-            ? link.resolutionLabel
-            : link.driverInstalled
-                ? 'The driver is installed. The display is added when the link starts.'
-                : 'Adds a private screen for the tablet to Windows.';
+        : needsAdmin
+            ? 'Windows needs admin permission to add a second screen. Click '
+                'Install again and approve the prompt.'
+            : link.displayActive
+                ? link.resolutionLabel
+                : link.driverInstalled
+                    ? 'The display is installed. Add it when a tablet is '
+                        'connected, remove it when you are done.'
+                    : 'Adds a private screen for the tablet to Windows.';
     final tabletStatus = link.usbConnected ? 'Tablet found' : 'Waiting';
     final tabletDetail = link.usbConnected
         ? link.usbSummary
@@ -806,7 +833,7 @@ class _ChoshiDesktopShellState extends State<ChoshiDesktopShell> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _PanelHeader(
-            title: 'Finish setup',
+            title: 'Set up your second screen',
             subtitle: '${link.completedSteps} of 3 steps ready',
             trailing: ChoshiIconButton(
               icon: Icons.refresh,
@@ -818,7 +845,7 @@ class _ChoshiDesktopShellState extends State<ChoshiDesktopShell> {
           const SizedBox(height: 14),
           _SetupStep(
             index: 1,
-            title: 'Add the virtual display',
+            title: 'Install the second screen',
             status: displayStatus,
             detail: displayDetail,
             active: link.displayActive || link.driverInstalled,
@@ -837,6 +864,8 @@ class _ChoshiDesktopShellState extends State<ChoshiDesktopShell> {
               onPressed: widget.onFindTablet,
             ),
           ),
+          const SizedBox(height: 10),
+          _buildDeviceDiscovery(palette),
           const SizedBox(height: 10),
           _SetupStep(
             index: 3,
@@ -905,15 +934,16 @@ class _ChoshiDesktopShellState extends State<ChoshiDesktopShell> {
     }
     if (link.displayActive) {
       return _ActionButton(
-        label: 'Manage',
+        label: link.busy ? 'Removing...' : 'Remove screen',
         compact: true,
-        onPressed: () => _go(ChoshiDesktopSection.displays),
+        onPressed: link.busy ? null : widget.onStopLink,
       );
     }
     if (link.driverInstalled) {
       return _ActionButton(
-        label: 'Start link',
+        label: link.busy ? 'Adding...' : 'Add screen',
         compact: true,
+        filled: true,
         onPressed: link.usbConnected && !link.busy ? widget.onStartLink : null,
       );
     }
@@ -922,6 +952,117 @@ class _ChoshiDesktopShellState extends State<ChoshiDesktopShell> {
       compact: true,
       filled: true,
       onPressed: link.busy ? null : widget.onInstallDisplay,
+    );
+  }
+
+  /// The driver install runs elevated; a declined UAC prompt comes back as an
+  /// error string, which is the only signal the shell gets.
+  bool _installNeedsAdmin(String note) {
+    final text = note.toLowerCase();
+    return text.contains('cancel') ||
+        text.contains('denied') ||
+        text.contains('elevat') ||
+        text.contains('admin') ||
+        text.contains('access is denied');
+  }
+
+  Widget _buildDeviceDiscovery(ChoshiPalette palette) {
+    final link = widget.link;
+    if (link.devices.isEmpty) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        decoration: BoxDecoration(
+          color: palette.surfaceInteractive,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '1. Plug in a USB-C cable that carries data, not only power.',
+              style: TextStyle(
+                fontSize: 11.5,
+                height: 1.45,
+                color: palette.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              '2. Turn on USB debugging on the tablet.',
+              style: TextStyle(
+                fontSize: 11.5,
+                height: 1.45,
+                color: palette.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              '3. Open ChoshiDesk on the tablet and leave it on the home '
+              'screen.',
+              style: TextStyle(
+                fontSize: 11.5,
+                height: 1.45,
+                color: palette.textSecondary,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    return Column(
+      children: link.devices.map((device) {
+        return Container(
+          margin: const EdgeInsets.only(top: 2),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: BoxDecoration(
+            color: palette.surfaceInteractive,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Row(
+            children: [
+              ChoshiDot(active: true, size: 6),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      device.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w500,
+                        color: palette.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      device.panel == null
+                          ? 'Connected, screen details on the way'
+                          : '${device.panel!.label} · '
+                              '${device.panel!.orientation}',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        color: palette.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              _ActionButton(
+                label: 'Controls',
+                compact: true,
+                onPressed: () {
+                  widget.onSelectDevice(device.serial);
+                  _go(ChoshiDesktopSection.device);
+                },
+              ),
+            ],
+          ),
+        );
+      }).toList(),
     );
   }
 
@@ -1134,6 +1275,37 @@ class _ChoshiDesktopShellState extends State<ChoshiDesktopShell> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildDevice(ChoshiPalette palette) {
+    final link = widget.link;
+    final device = link.selectedDevice;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _PageIntro(
+          title: device == null ? 'Pick a tablet' : device.title,
+          body: device == null
+              ? 'Connect a tablet to unlock its display, picture and input '
+                  'controls. Each tablet keeps its own settings.'
+              : 'Everything on this page belongs to ${device.title}. Switch '
+                  'tablets in the sidebar to give each one its own setup.',
+          trailing: _StatusPill(
+            label: link.adbRunning ? 'Linked' : 'Idle',
+            active: link.adbRunning,
+          ),
+        ),
+        const SizedBox(height: 20),
+        ChoshiDevicePanel(
+          serial: link.selectedSerial,
+          device: device,
+          presets: link.presets,
+          busy: link.busy,
+          onApplyPreset: (preset) =>
+              widget.onApplyPreset(link.selectedSerial, preset),
+        ),
+      ],
     );
   }
 

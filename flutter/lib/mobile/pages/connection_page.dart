@@ -7,6 +7,7 @@ import 'package:flutter_hbb/common/choshi_links.dart';
 import 'package:flutter_hbb/common/choshi_theme.dart';
 import 'package:flutter_hbb/common/formatter/id_formatter.dart';
 import 'package:flutter_hbb/common/widgets/choshi_suite.dart';
+import 'package:flutter_hbb/mobile/widgets/choshi_device_sheet.dart';
 import 'package:flutter_hbb/common/widgets/connection_page_title.dart';
 import 'package:flutter_hbb/models/state_model.dart';
 import 'package:get/get.dart';
@@ -148,30 +149,47 @@ class _ConnectionPageState extends State<ConnectionPage> {
     final palette = ChoshiPalette.of(context);
     final connected = _choshiTabletState == 'connected';
     final linking = _choshiTabletState == 'connecting';
-    final usbDetail = connected
-        ? '$_choshiConnections connection(s) · $_choshiTelemetryFrames telemetry ACK'
-        : 'Plug USB-C into a Windows PC running ChoshiDesk';
+    final status = _ChoshiHeroCard(
+      kicker: connected
+          ? 'SECOND SCREEN · LIVE'
+          : (linking ? 'SECOND SCREEN · LINKING' : 'SECOND SCREEN'),
+      title: connected ? 'Connected to your PC' : 'Ready to connect',
+      detail: connected
+          ? 'Pen, touch and keyboard are going to the PC right now.'
+          : 'Plug in a USB-C cable and open ChoshiDesk on the PC.',
+      active: connected,
+      icon: Icons.desktop_windows_outlined,
+      action: ChoshiPillButton(
+        label: 'Controls',
+        icon: Icons.tune,
+        compact: true,
+        onPressed: () => showChoshiDeviceSheet(context),
+      ),
+    );
     final usb = _ChoshiHeroCard(
-      kicker: connected ? 'USB · LIVE' : (linking ? 'USB · LINKING' : 'USB'),
-      title: 'WIRED LINK',
-      detail: usbDetail,
+      kicker: 'USB CABLE',
+      title: 'Second screen',
+      detail: connected
+          ? 'Keep the cable in place while you work.'
+          : '1. Plug in a USB-C cable  2. Turn on USB debugging  '
+              '3. Open ChoshiDesk on the PC',
       active: connected,
       icon: Icons.usb,
       action: ChoshiPillButton(
-        label: 'Refresh',
+        label: 'Check again',
         icon: Icons.refresh,
         compact: true,
         onPressed: _choshiPollTablet,
       ),
     );
     final wifi = _ChoshiHeroCard(
-      kicker: 'WI-FI · LAN',
-      title: 'REMOTE DESKTOP',
-      detail: 'Use this ID from another ChoshiDesk client',
+      kicker: 'WI-FI',
+      title: 'Remote desktop',
+      detail: 'Enter this tablet ID on another ChoshiDesk client.',
       active: false,
       icon: Icons.wifi,
       action: ChoshiPillButton(
-        label: 'Remote ID',
+        label: 'My ID',
         icon: Icons.keyboard,
         compact: true,
         onPressed: _focusRemoteId,
@@ -182,14 +200,16 @@ class _ConnectionPageState extends State<ConnectionPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const ChoshiSectionLabel('澄視 SECOND SCREEN'),
+          const ChoshiSectionLabel('SECOND SCREEN'),
           const SizedBox(height: 5),
           ChoshiMonoText(
-            'One cable · 2560×1600 · pen + touch',
+            'One cable · pen pressure · touch',
             size: 9.5,
             color: palette.textMuted,
           ),
           const SizedBox(height: 10),
+          status,
+          const SizedBox(height: 8),
           LayoutBuilder(
             builder: (context, constraints) {
               if (constraints.maxWidth < 430) {

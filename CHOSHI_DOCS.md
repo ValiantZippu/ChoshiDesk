@@ -1026,6 +1026,45 @@ Slice C is implemented on `master` and verified by CI at `5c644a192`:
 - The reporter emits `fold_state` (the `PanelMetrics` field name); the
   requirement's `current_fold_state` wording is mapped to that field.
 
+## Milestone 8 — v0.2 guided setup and per-device controls (slice D)
+
+### Desktop
+
+- The **Device** rail entry opens `choshi_device_panel.dart`: display and
+  scaling (match the tablet, resolution presets through the engine, interface
+  scale, refresh, extend/mirror, rotation lock), picture (upscaler, static
+  crispness, five colour sliders, four presets) and stream/input (automatic or
+  manual bitrate, low-latency, input mode, pressure curve, tilt, hover cursor,
+  keyboard source).
+- Every value is per serial: `choshi_device_settings.dart` stores one JSON map
+  under the `choshi-device-settings` local option, so two tablets keep
+  different setups and the choice survives a reconnect.
+- Home now leads with the setup card: step 1 installs the driver and, once
+  installed, adds or removes the screen; a declined UAC prompt is detected from
+  the install result and replaced with the plain-English retry sentence.
+  Step 2 lists every claimed device with its reported panel, or the three
+  plain-language cable steps when nothing is connected; each row links to that
+  device's controls. Step 3 starts or stops the link.
+
+### Android
+
+- The second-screen hero is now a status card ("Ready to connect" /
+  "Connected to your PC") with a **Controls** button, followed by plain USB and
+  Wi-Fi cards. The old fixed-size and telemetry wording is gone.
+- `choshi_device_sheet.dart` opens a bottom sheet with the same picture,
+  screen and input groups. The five colour sliders drive the live shader
+  directly; the other choices are stored per device.
+
+### Not yet backed by the engine
+
+- Desktop picture values are stored per device but are not transmitted to the
+  tablet shader: the control channel for that does not exist yet.
+- Manual bitrate, interface scale, extend/mirror, rotation lock, input mode,
+  pressure curve, tilt, hover and keyboard source are persisted settings; the
+  lane still runs its automatic rate control.
+- Resolution, driver install, link start/stop, session list and panel metrics
+  are wired to the engine.
+
 ## Next step
 
 1. **Install from the v0.1.0 release.** Download
