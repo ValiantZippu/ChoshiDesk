@@ -3270,6 +3270,38 @@ pub fn choshi_lane_status() -> SyncReturn<String> {
     SyncReturn(choshi_core::lane::status_json())
 }
 
+/// ChoshiDesk: claim a display slot and forwarded port pair for a device.
+/// Claiming an already-connected device returns its existing claim.
+pub fn choshi_session_claim(serial: String) -> SyncReturn<String> {
+    SyncReturn(choshi_core::session::claim_json(&serial))
+}
+
+/// ChoshiDesk: release a device claim, freeing its slot and port pair.
+pub fn choshi_session_release(serial: String) -> SyncReturn<String> {
+    SyncReturn(choshi_core::session::release_json(&serial))
+}
+
+/// ChoshiDesk: every claimed device with its slot and ports.
+pub fn choshi_sessions() -> SyncReturn<String> {
+    SyncReturn(choshi_core::session::devices_json())
+}
+
+/// ChoshiDesk: size the virtual display from the panel metrics an Android
+/// client reports at link start. Returns the mode and orientation they imply.
+pub fn choshi_panel_mode(metrics_json: String) -> SyncReturn<String> {
+    let payload = match choshi_core::panel::parse_metrics(&metrics_json) {
+        Ok(metrics) => serde_json::json!({
+            "ok": true,
+            "mode": metrics.mode(),
+            "orientation": metrics.orientation(),
+            "aspect": metrics.aspect_label(),
+            "wider_than_16_10": metrics.wider_than_16_10(),
+        }),
+        Err(err) => serde_json::json!({"ok": false, "error": err.to_string()}),
+    };
+    SyncReturn(payload.to_string())
+}
+
 /// ChoshiDesk: inject one synthetic pen contact for wiring verification.
 /// Negative coordinates target the centre of the primary display.
 pub fn choshi_pen_test(

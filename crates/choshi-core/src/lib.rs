@@ -28,6 +28,8 @@ pub mod display_lock;
 pub mod input_dispatch;
 pub mod input_lane;
 pub mod lane;
+pub mod panel;
+pub mod session;
 pub mod sharp_frame;
 pub mod stylus;
 #[cfg(any(target_os = "android", test))]
@@ -52,6 +54,8 @@ pub enum ChoshiError {
     Win32(String),
     #[error("invalid express input packet")]
     InvalidPacket,
+    #[error("invalid panel metrics: {0}")]
+    InvalidPanel(String),
 }
 
 pub type Result<T> = std::result::Result<T, ChoshiError>;

@@ -2149,6 +2149,24 @@ class RustdeskImpl {
         '"presets":[],"driver_installed":false}';
   }
 
+  String choshiSessionClaim({required String serial, dynamic hint}) {
+    return '{"ok":false,'
+        '"error":"device sessions require the native client"}';
+  }
+
+  String choshiSessionRelease({required String serial, dynamic hint}) {
+    return '{"ok":false,"released":null,"device_count":0}';
+  }
+
+  String choshiSessions({dynamic hint}) {
+    return '{"max_devices":4,"devices":[]}';
+  }
+
+  String choshiPanelMode({required String metricsJson, dynamic hint}) {
+    return '{"ok":false,'
+        '"error":"panel metrics require the native client"}';
+  }
+
   String choshiVirtualDisplayInstall({dynamic hint}) {
     return '{"ok":false,'
         '"error":"the virtual display requires the native Windows client"}';

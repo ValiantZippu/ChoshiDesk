@@ -911,16 +911,38 @@ release; the v0.1.0 tag and its assets are untouched.
   `RustDeskIddDriver`, the MSI/WiX installer sources and the Linux package
   metadata, none of which ship in the Windows portable/APK artifacts.
 
+### Multi-device engine model (v0.2 slice C1/C2)
+
+- `crates/choshi-core/src/session.rs`: `SessionRegistry` gives each Android
+  serial a display slot (0-3) and the forwarded pair that belongs to it
+  (`7001/7002`, `7003/7004`, ...). Claims are idempotent, release frees the
+  slot, and a fifth device is refused. Exposed to Dart as
+  `choshi_session_claim` / `choshi_session_release` / `choshi_sessions`, with
+  web stubs.
+- `crates/choshi-core/src/panel.rs`: `PanelMetrics` parses the width, height,
+  density, rotation and fold state a device reports, swaps them for 90/270,
+  and produces the `PanelMode` the Windows display should adopt. Named ratios
+  (`16:10`, `20:9`, ...) are recognised. Exposed as `choshi_panel_mode`.
+- `ChoshiError::InvalidPanel` carries bad metrics instead of a generic error.
+- Engine tests are now 51 (11 new): port/slot allocation and reuse, the
+  four-device cap, idempotent re-claim, rotation swap, and aspect recognition
+  for 16:10, 16:9, 20:9, 4:3 and both orientations.
+- Still unwired: `usb_bridge`, `lane` and `tablet_lane` keep their process
+  globals; the APK does not send metrics yet; the Flutter sidebar still shows
+  one tablet. Those are the remaining C1 integration, C2 Android reporter and
+  C3/C4 steps.
+
 ### Known gaps in this state
 
 - `cargo test -p choshi-core` passes (40 tests). Rust `src/` changes and the
   Flutter UI are inspection-only: `cargo check --lib` needs `VCPKG_ROOT` and
   `flutter analyze` needs the generated bridge.
-- The shell is still single-device. `usb_bridge`, `lane` and `tablet_lane` hold
-  process-global state, ports are fixed at 7001/7002, and `display_lock` only
-  knows the three 16:10 presets. Multi-device needs per-device sessions first.
-- The tablet never reports its native resolution, DPI or rotation, so
-  "match any screen" has no data source yet.
+- The shell is still single-device even though the registry exists:
+  `usb_bridge`, `lane` and `tablet_lane` keep process-global state and the link
+  start still uses the fixed `7001/7002` pair, so the engine has the model but
+  no per-device start path yet.
+- The tablet never reports its native resolution, DPI or rotation yet, so
+  `panel::PanelMetrics` has no producer on the Android side.
 - Branding: the Windows binary, README, release notes and shell copy are
   ChoshiDesk; the MSI/WiX sources and Linux packaging still carry the upstream
   name because they are not part of the shipped artifacts.
