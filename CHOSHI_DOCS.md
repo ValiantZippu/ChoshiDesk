@@ -949,6 +949,83 @@ release; the v0.1.0 tag and its assets are untouched.
 - No reverse-engineering artifacts exist; `reference/REPORT/` has not been
   created (the reference binaries live in the sibling `..\reference`).
 
+## Slice C completion (2026-12-06)
+
+Slice C is implemented on `master` and verified by CI at `5c644a192`:
+
+- `acb8c4df6` `feat(core): wire SessionRegistry into usb_bridge and lanes`
+- `e9b73f8b4` `feat(core): per-device virtual display targeting`
+- `ba95f69c6` `feat(android): report panel metrics and rotation at link start`
+- `5c644a192` `feat(desktop): bind shell sidebar to SessionRegistry`
+
+### Per-device transport and ports
+
+- `usb_bridge`, `lane` and `tablet_lane` now key every transport by ADB
+  serial. `choshi_adb_start(serial)` claims the device first and then installs
+  that claim's forwards; an empty serial resolves the first authorised device
+  for compatibility with the single-tablet flow.
+- A claim owns `video_port = 7001 + 2 * slot` and
+  `input_port = 7002 + 2 * slot`, so slots 0-3 map to
+  `7001/7002`, `7003/7004`, `7005/7006` and `7007/7008`. Claims are idempotent;
+  re-claiming a connected serial returns its existing pair.
+- `choshi_adb_stop(serial)` stops that lane and bridge, releases the claim and
+  frees the slot/pair for the next device. An empty serial stops all lanes and
+  clears the registry. Display anchoring is disabled only when the last claim
+  is gone.
+- `choshi_sessions` exposes the live claim list for the sidebar; the tablet's
+  own lane still uses the local key when no serial is supplied.
+
+### Panel reporting
+
+- `input_lane` adds `PANEL_KIND = 5`, a validated 20-byte `ExpressPanel` record
+  carrying natural width/height (`u16`), density (`u16`), rotation (degrees),
+  foldable flag and fold state. `decode_express` now dispatches input,
+  telemetry and panel frames.
+- `lane` feeds a panel frame into `session::set_panel` for the lane's serial, so
+  `display_lock::monitors_json` publishes the device's real mode and presets.
+- `tablet_lane` keeps the last panel report and writes it before the first
+  telemetry ACK on every connection. A report that reaches Rust before
+  `main_init` starts the lane is held in `PENDING_PANEL` until the lane exists.
+  Rotation or fold changes overwrite the stored report and are sent
+  immediately when the desktop is attached.
+- Android `ChoshiPanelReporter` reads the natural display mode, rotation,
+  density and hinge sensor, registers a `DisplayManager` listener and reports
+  through `FFI.choshiPanelMetrics(json)`. `MainActivity` starts it on resume,
+  stops it on pause and re-reports on configuration changes.
+
+### Desktop shell binding
+
+- `ChoshiDeviceSession` / `ChoshiPanelMetrics` parse the registry payload into
+  typed Dart models.
+- The shell sidebar renders one row per claimed device with its serial, slot
+  and reported panel label; selecting a row changes the active device.
+- The desktop polls `choshi_sessions`, defaults the selection to the first
+  claim, and resolves display target/presets from that serial's entry in
+  `monitors_json`. The selected serial is passed through the preset and custom
+  size callbacks, and start/stop act on the selected device. No guided setup
+  flow was added.
+
+### Verification
+
+- `cargo test -p choshi-core --offline`: 60 passed, 0 failed.
+- `dart analyze` on the three modified shell files: 0 errors, 0 warnings; the
+  remaining 8 diagnostics are existing `deprecated_member_use` infos.
+- `ChoshiDesk Build & Release` run `47595696474`: success. Engine tests,
+  generated bridge, Android arm64-v8a APK and Windows x64 release all passed.
+- `ChoshiDesk Core CI` run `47595696425`: success on
+  `x86_64-unknown-linux-gnu`.
+
+### Known limits
+
+- No tablet or emulator is attached to the development host, so on-device
+  rotation/fold reporting and multi-tablet hotplug remain unverified.
+- The local root `cargo check --lib` still needs `VCPKG_ROOT`; CI supplies it.
+- `choshi_display_lock(preferred_id)` remains a single-target API. The
+  per-device entries from `monitors_json` are what the shell uses; a later
+  slice can add per-device locking and the draggable arrangement canvas.
+- The reporter emits `fold_state` (the `PanelMetrics` field name); the
+  requirement's `current_fold_state` wording is mapped to that field.
+
 ## Next step
 
 1. **Install from the v0.1.0 release.** Download
@@ -984,14 +1061,8 @@ release; the v0.1.0 tag and its assets are untouched.
    with `python build.py` after any content change.
 7. `ChoshiAudio` virtual render endpoint (48 kHz stereo Opus, video clock)
    remains outside this repo until a signed driver/APO exists.
-8. **v0.2 universal multi-device work, in dependency order.**
-   1. Engine: make `usb_bridge`, `lane` and `tablet_lane` per-device (keyed by
-      ADB serial, allocated port pair per device) instead of process globals.
-   2. Engine: read the tablet panel metrics at link start (width, height, DPI,
-      rotation) and size the virtual display from them; add a rotation watch.
-   3. Engine: give each device its own virtual-display instance and lock
-      target instead of one `CHOSHI_VDD_01`.
-   4. UI: replace the single-tablet sidebar entries with the device list plus a
-      draggable arrangement canvas, and feed per-device presets/controls.
-   5. Then the brand purge (binary name, strings, installer, tray/About) and the
-      Android shell, which depend on the v0.2 layout being final.
+8. **v0.2 universal multi-device work.** Slice C is complete as of
+   2026-12-06: per-device transport and ports, panel reporting, per-device
+   display targeting and the registry-bound sidebar are in. Remaining: a
+   per-device display lock for more than one `CHOSHI_VDD_01` instance and the
+   draggable arrangement canvas. Slice D UI has not been started.
