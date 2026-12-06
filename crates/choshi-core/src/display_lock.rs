@@ -6,47 +6,76 @@
 //! virtual-display EDID) and only falls back to a panel-size match when the
 //! preferred ID is absent.
 //!
-//! The resolution helpers drive `ChangeDisplaySettingsExW` with the tablet's
-//! 16:10 presets, so the panel can be switched without a stream restart.
+//! The resolution helpers drive `ChangeDisplaySettingsExW` with modes scaled
+//! from the panel the device reported, so a 20:9 phone or a 4:3 tablet gets its
+//! own shape instead of the old fixed 16:10 list. Each claimed device maps to
+//! the virtual display instance at its slot (0-3).
 
 use serde::Serialize;
+
+use crate::{
+    panel::{PanelMetrics, PanelMode, DEFAULT_REFRESH_HZ, MIN_MODE_HEIGHT, MIN_MODE_WIDTH},
+    session::{DeviceClaim, MAX_DEVICES},
+};
 
 /// Hardware ID embedded in the Choshi virtual display's EDID.
 pub const CHOSHI_VDD_ID: &str = "CHOSHI_VDD_01";
 
-/// Native panel size of the target tablet (Galaxy Tab S5e).
+/// Fallback panel size for a device that has not reported metrics yet (the
+/// Galaxy Tab S5e). The native mode arrives over the express lane.
 pub const PANEL_WIDTH: u32 = 2560;
 pub const PANEL_HEIGHT: u32 = 1600;
 
-/// One selectable 16:10 mode.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+/// One selectable mode for a specific panel.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ResolutionPreset {
     pub width: u32,
     pub height: u32,
     pub refresh_hz: u32,
-    pub label: &'static str,
+    pub label: String,
 }
 
-pub const PRESETS: [ResolutionPreset; 3] = [
-    ResolutionPreset {
-        width: 2560,
-        height: 1600,
-        refresh_hz: 60,
-        label: "2560x1600",
-    },
-    ResolutionPreset {
-        width: 1920,
-        height: 1200,
-        refresh_hz: 60,
-        label: "1920x1200",
-    },
-    ResolutionPreset {
-        width: 1280,
-        height: 800,
-        refresh_hz: 60,
-        label: "1280x800",
-    },
-];
+/// The mode published when a device has not reported its panel yet.
+pub fn default_mode() -> PanelMode {
+    PanelMode {
+        width: PANEL_WIDTH,
+        height: PANEL_HEIGHT,
+        density_dpi: 0,
+        refresh_hz: DEFAULT_REFRESH_HZ,
+    }
+}
+
+/// Native, three-quarter and half-size modes for one panel, preserving its
+/// aspect. The native mode is first so the UI offers the exact panel first.
+pub fn presets_for(panel: Option<&PanelMetrics>) -> Vec<ResolutionPreset> {
+    let mode = panel.map(PanelMetrics::mode).unwrap_or_else(default_mode);
+    let mut presets = Vec::with_capacity(3);
+    for (numerator, denominator) in [(1u64, 1u64), (3, 4), (1, 2)] {
+        let width = (mode.width as u64 * numerator / denominator) as u32;
+        let height = (mode.height as u64 * numerator / denominator) as u32;
+        if width < MIN_MODE_WIDTH || height < MIN_MODE_HEIGHT {
+            continue;
+        }
+        if presets
+            .iter()
+            .any(|preset: &ResolutionPreset| preset.width == width && preset.height == height)
+        {
+            continue;
+        }
+        presets.push(ResolutionPreset {
+            width,
+            height,
+            refresh_hz: mode.refresh_hz,
+            label: format!("{width}x{height}"),
+        });
+    }
+    presets
+}
+
+/// The three fallback modes, kept for callers that have no panel yet.
+pub fn default_presets() -> Vec<ResolutionPreset> {
+    presets_for(None)
+}
 
 /// A monitor as the lock sees it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -71,28 +100,128 @@ impl MonitorInfo {
         matches_hardware_id(&self.hardware_id, wanted)
     }
 
-    /// True when this monitor is the tablet panel at its native size.
+    /// True when this monitor is the tablet panel at its fallback native size.
     pub fn is_panel(&self) -> bool {
         self.width == PANEL_WIDTH && self.height == PANEL_HEIGHT
     }
+
+    /// True when the monitor currently runs at exactly this mode.
+    pub fn is_mode(&self, mode: PanelMode) -> bool {
+        self.width == mode.width && self.height == mode.height
+    }
+}
+
+/// One claimed device's view of the display engine: the registry identity, the
+/// mode its panel reported, and the virtual display instance reserved for its
+/// slot.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct DeviceDisplayTarget {
+    pub serial: String,
+    pub slot: usize,
+    pub display_instance: usize,
+    pub video_port: u16,
+    pub input_port: u16,
+    pub panel: Option<PanelMetrics>,
+    pub mode: PanelMode,
+    pub aspect: String,
+    pub presets: Vec<ResolutionPreset>,
+    pub target: Option<MonitorInfo>,
 }
 
 /// Case-insensitive containment check used by [`MonitorInfo::matches_hardware_id`].
 pub fn matches_hardware_id(hardware_id: &str, wanted: &str) -> bool {
     let wanted = wanted.trim();
-    !wanted.is_empty() && hardware_id.to_ascii_lowercase().contains(&wanted.to_ascii_lowercase())
+    !wanted.is_empty()
+        && hardware_id
+            .to_ascii_lowercase()
+            .contains(&wanted.to_ascii_lowercase())
+}
+
+fn hardware_candidates(monitors: &[MonitorInfo], preferred: Option<&str>) -> Vec<MonitorInfo> {
+    let Some(preferred) = preferred else {
+        return Vec::new();
+    };
+    monitors
+        .iter()
+        .filter(|monitor| monitor.matches_hardware_id(preferred))
+        .cloned()
+        .collect()
+}
+
+fn panel_candidates(monitors: &[MonitorInfo], mode: PanelMode) -> Vec<MonitorInfo> {
+    monitors
+        .iter()
+        .filter(|monitor| monitor.is_mode(mode))
+        .cloned()
+        .collect()
 }
 
 /// Picks the monitor to stream. The preferred hardware ID wins; otherwise the
-/// first monitor at the tablet's native 2560×1600 size is used. Returns `None`
-/// rather than guessing when neither is present.
+/// first monitor at the fallback panel size is used. Returns `None` rather than
+/// guessing when neither is present.
 pub fn choose_target(monitors: &[MonitorInfo], preferred: Option<&str>) -> Option<MonitorInfo> {
-    if let Some(preferred) = preferred {
-        if let Some(found) = monitors.iter().find(|m| m.matches_hardware_id(preferred)) {
-            return Some(found.clone());
-        }
+    let candidates = hardware_candidates(monitors, preferred);
+    candidates
+        .first()
+        .cloned()
+        .or_else(|| monitors.iter().find(|monitor| monitor.is_panel()).cloned())
+}
+
+/// Maps one registry slot to its virtual display instance. Instances that share
+/// the Choshi hardware ID are taken in enumeration order, so slot 0 is the
+/// first virtual display and slot 3 the fourth. When no instance carries the
+/// ID, the device's own native mode is matched instead.
+pub fn choose_target_for_slot(
+    monitors: &[MonitorInfo],
+    preferred: Option<&str>,
+    panel: Option<&PanelMetrics>,
+    slot: usize,
+) -> Option<MonitorInfo> {
+    let hardware = hardware_candidates(monitors, preferred);
+    if !hardware.is_empty() {
+        return hardware.get(slot).cloned();
     }
-    monitors.iter().find(|m| m.is_panel()).cloned()
+    let mode = panel.map(PanelMetrics::mode).unwrap_or_else(default_mode);
+    panel_candidates(monitors, mode).get(slot).cloned()
+}
+
+/// Builds one target per claimed device. Slots are the registry's, so releasing
+/// device 1 leaves device 2 on instance 2 rather than shifting it to instance 1.
+pub fn device_targets(
+    monitors: &[MonitorInfo],
+    claims: &[DeviceClaim],
+) -> Vec<DeviceDisplayTarget> {
+    let hardware = hardware_candidates(monitors, Some(CHOSHI_VDD_ID));
+    claims
+        .iter()
+        .map(|claim| {
+            let panel = claim.panel.clone();
+            let mode = panel
+                .as_ref()
+                .map(PanelMetrics::mode)
+                .unwrap_or_else(default_mode);
+            let target = if !hardware.is_empty() {
+                hardware.get(claim.slot).cloned()
+            } else {
+                panel_candidates(monitors, mode).get(claim.slot).cloned()
+            };
+            DeviceDisplayTarget {
+                serial: claim.serial.clone(),
+                slot: claim.slot,
+                display_instance: claim.display_instance(),
+                video_port: claim.video_port,
+                input_port: claim.input_port,
+                aspect: panel
+                    .as_ref()
+                    .map(PanelMetrics::aspect_label)
+                    .unwrap_or_else(|| crate::panel::aspect_label(mode.width, mode.height)),
+                panel,
+                mode,
+                presets: presets_for(claim.panel.as_ref()),
+                target,
+            }
+        })
+        .collect()
 }
 
 /// Keeps each published display index bound to the physical monitor it first
@@ -102,9 +231,10 @@ pub fn choose_target(monitors: &[MonitorInfo], preferred: Option<&str>) -> Optio
 /// The anchor is the PnP hardware ID when the live monitor list provides one,
 /// and the Windows device name (`\\.\DISPLAY2`) otherwise. Capture and the
 /// published list therefore both keep following the same panel even when
-/// Windows renumbers its device names. The virtual display takes slot 0 as
-/// soon as it is enumerated, because that is the slot the wired link streams.
-/// Anchoring is inert until the wired link enables it.
+/// Windows renumbers its device names. Every virtual display compacts to the
+/// front in its original order, so device slot 0-3 maps to display 0-3 even
+/// when the instances appear one at a time. Anchoring is inert until the wired
+/// link enables it.
 #[derive(Debug, Default)]
 pub struct DisplayAnchors {
     enabled: bool,
@@ -136,15 +266,16 @@ impl DisplayAnchors {
     /// Returns a permutation of `keys` positions. Anchored monitors keep their
     /// relative published order and compact into the lowest free slot when an
     /// earlier monitor disappears; unanchored displays are appended in their
-    /// enumeration order. The virtual display is inserted at slot 0 the first
-    /// time it appears, including when it is attached after the link started.
+    /// enumeration order. Each virtual display is inserted ahead of the
+    /// physical monitors the first time it appears, including when it is
+    /// attached after the link started.
     pub fn order(&mut self, keys: &[String]) -> Vec<usize> {
         let slots = keys.len();
         if !self.enabled {
             self.keys.clear();
             return (0..slots).collect();
         }
-        self.anchor_preferred_first(keys);
+        self.anchor_virtual_displays_first(keys);
 
         let mut order: Vec<Option<usize>> = vec![None; slots];
         let mut used = vec![false; slots];
@@ -189,24 +320,35 @@ impl DisplayAnchors {
         order
     }
 
-    /// Seeds the virtual display ahead of any anchors collected before it was
-    /// attached. Once anchored it keeps its slot, so this moves at most once.
-    fn anchor_preferred_first(&mut self, keys: &[String]) {
-        if self
+    /// Keeps every virtual display ahead of the physical monitors. Instances
+    /// already anchored keep their relative order; a newly attached instance
+    /// joins at the end of that group, so a late slot 1 does not displace the
+    /// established slot 0.
+    fn anchor_virtual_displays_first(&mut self, keys: &[String]) {
+        let mut virtual_keys: Vec<String> = self
             .keys
             .iter()
             .flatten()
-            .any(|key| matches_hardware_id(key, CHOSHI_VDD_ID))
-        {
+            .filter(|key| matches_hardware_id(key, CHOSHI_VDD_ID))
+            .cloned()
+            .collect();
+        for key in keys {
+            if matches_hardware_id(key, CHOSHI_VDD_ID)
+                && !virtual_keys.iter().any(|existing| existing == key)
+            {
+                virtual_keys.push(key.clone());
+            }
+        }
+        if virtual_keys.is_empty() {
             return;
         }
-        let Some(position) = keys
+        let physical = self
+            .keys
             .iter()
-            .position(|key| matches_hardware_id(key, CHOSHI_VDD_ID))
-        else {
-            return;
-        };
-        self.keys.insert(0, Some(keys[position].clone()));
+            .flatten()
+            .filter(|key| !matches_hardware_id(key, CHOSHI_VDD_ID))
+            .cloned();
+        self.keys = virtual_keys.into_iter().chain(physical).map(Some).collect();
     }
 }
 
@@ -277,27 +419,38 @@ pub fn anchored_index(names: &[String], index: usize) -> usize {
     anchors().index(&keys, index)
 }
 
-/// Resolves a preset by its display label (`2560x1600`, ...).
+/// Resolves a fallback preset by its display label (`2560x1600`, ...).
 pub fn preset_by_label(label: &str) -> Option<ResolutionPreset> {
-    PRESETS.iter().copied().find(|p| p.label == label)
+    default_presets()
+        .into_iter()
+        .find(|preset| preset.label == label)
 }
 
-/// Resolves a preset by exact mode, or the nearest 16:10 preset at or below
+fn nearest_preset(presets: &[ResolutionPreset], width: u32, height: u32) -> ResolutionPreset {
+    if let Some(exact) = presets
+        .iter()
+        .find(|preset| preset.width == width && preset.height == height)
+    {
+        return exact.clone();
+    }
+    presets
+        .iter()
+        .filter(|preset| preset.width <= width && preset.height <= height)
+        .max_by_key(|preset| preset.width)
+        .or_else(|| presets.last())
+        .expect("presets are never empty")
+        .clone()
+}
+
+/// Resolves a preset by exact mode, or the nearest fallback preset at or below
 /// the requested size so an unsupported mode still lands on the panel.
 pub fn preset_for_size(width: u32, height: u32) -> ResolutionPreset {
-    if let Some(exact) = PRESETS
-        .iter()
-        .copied()
-        .find(|p| p.width == width && p.height == height)
-    {
-        return exact;
-    }
-    PRESETS
-        .iter()
-        .copied()
-        .filter(|p| p.width <= width && p.height <= height)
-        .max_by_key(|p| p.width)
-        .unwrap_or(PRESETS[PRESETS.len() - 1])
+    nearest_preset(&default_presets(), width, height)
+}
+
+/// Resolves the same choice against the modes actually offered by one device.
+pub fn preset_for_panel(panel: Option<&PanelMetrics>, width: u32, height: u32) -> ResolutionPreset {
+    nearest_preset(&presets_for(panel), width, height)
 }
 
 pub fn is_supported() -> bool {
@@ -312,6 +465,17 @@ pub fn enumerate() -> Vec<MonitorInfo> {
 /// Locks onto the preferred hardware ID, else the native panel size.
 pub fn lock_target(preferred: Option<&str>) -> Option<MonitorInfo> {
     choose_target(&enumerate(), preferred.or(Some(CHOSHI_VDD_ID)))
+}
+
+/// Locks onto the virtual display instance reserved for one claimed device.
+pub fn lock_target_for_serial(serial: &str) -> Option<MonitorInfo> {
+    let claim = crate::session::get(serial)?;
+    choose_target_for_slot(
+        &enumerate(),
+        Some(CHOSHI_VDD_ID),
+        claim.panel.as_ref(),
+        claim.slot,
+    )
 }
 
 /// Applies an exact mode to a monitor device. On success the new mode is
@@ -335,17 +499,41 @@ pub fn set_preset(device_name: &str, preset: ResolutionPreset) -> crate::Result<
     set_resolution(device_name, preset.width, preset.height, preset.refresh_hz)
 }
 
-/// JSON snapshot for the desktop link card.
+/// JSON snapshot for the desktop link card. `devices` carries one entry per
+/// claimed serial with its own panel mode, presets and virtual display target.
 pub fn monitors_json() -> String {
     let monitors = enumerate();
-    let target = choose_target(&monitors, Some(CHOSHI_VDD_ID));
+    let claims = crate::session::claims();
+    let targets = device_targets(&monitors, &claims);
+    let primary = targets.first();
+    let panel = primary.and_then(|target| target.panel.clone());
+    let mode = panel
+        .as_ref()
+        .map(PanelMetrics::mode)
+        .unwrap_or_else(default_mode);
+    let target = primary
+        .and_then(|target| target.target.clone())
+        .or_else(|| choose_target(&monitors, Some(CHOSHI_VDD_ID)));
+    let presets = presets_for(panel.as_ref());
     serde_json::json!({
         "supported": is_supported(),
         "preferred_id": CHOSHI_VDD_ID,
-        "panel": {"width": PANEL_WIDTH, "height": PANEL_HEIGHT},
+        "max_devices": MAX_DEVICES,
+        "panel": {
+            "width": mode.width,
+            "height": mode.height,
+            "density_dpi": mode.density_dpi,
+            "rotation": panel.as_ref().map(|panel| panel.rotation).unwrap_or(0),
+            "aspect": panel
+                .as_ref()
+                .map(PanelMetrics::aspect_label)
+                .unwrap_or_else(|| crate::panel::aspect_label(mode.width, mode.height)),
+            "reported": panel.is_some(),
+        },
         "monitors": monitors,
         "target": target,
-        "presets": PRESETS,
+        "presets": presets,
+        "devices": targets,
     })
     .to_string()
 }
@@ -377,9 +565,7 @@ mod imp {
             cb: std::mem::size_of::<DISPLAY_DEVICEW>() as u32,
             ..Default::default()
         };
-        let ok = unsafe {
-            EnumDisplayDevicesW(PCWSTR(adapter_name.as_ptr()), 0, &mut monitor, 0)
-        };
+        let ok = unsafe { EnumDisplayDevicesW(PCWSTR(adapter_name.as_ptr()), 0, &mut monitor, 0) };
         if ok.as_bool() {
             (
                 utf16_field(&monitor.DeviceID),
@@ -436,15 +622,16 @@ mod imp {
                 width: mode.dmPelsWidth,
                 height: mode.dmPelsHeight,
                 refresh_hz: mode.dmDisplayFrequency,
-                primary: (adapter.StateFlags & DISPLAY_DEVICE_PRIMARY_DEVICE)
-                    != Default::default(),
+                primary: (adapter.StateFlags & DISPLAY_DEVICE_PRIMARY_DEVICE) != Default::default(),
             });
         }
-        // A panel whose EDID is unreadable still has its native geometry.
+        // A virtual display whose EDID is unreadable still advertises the
+        // Amyuni device string; tag it so every instance joins the slot list.
+        // A physical panel at the fallback size is kept as a last resort.
         for monitor in &mut monitors {
             if monitor.hardware_id.is_empty()
-                && monitor.width == PANEL_WIDTH
-                && monitor.height == PANEL_HEIGHT
+                && (monitor.width == PANEL_WIDTH && monitor.height == PANEL_HEIGHT
+                    || looks_virtual(&monitor.device_string))
             {
                 monitor.hardware_id = CHOSHI_VDD_ID.to_owned();
             }
@@ -452,8 +639,23 @@ mod imp {
         monitors
     }
 
-    pub fn set_resolution(device_name: &str, width: u32, height: u32, refresh_hz: u32) -> Result<()> {
-        let wide: Vec<u16> = device_name.encode_utf16().chain(std::iter::once(0)).collect();
+    fn looks_virtual(device_string: &str) -> bool {
+        let label = device_string.to_ascii_lowercase();
+        label.contains("choshi")
+            || label.contains("mobile monitor")
+            || label.contains("rustdeskidd")
+    }
+
+    pub fn set_resolution(
+        device_name: &str,
+        width: u32,
+        height: u32,
+        refresh_hz: u32,
+    ) -> Result<()> {
+        let wide: Vec<u16> = device_name
+            .encode_utf16()
+            .chain(std::iter::once(0))
+            .collect();
         let mut mode = DEVMODEW {
             dmSize: std::mem::size_of::<DEVMODEW>() as u16,
             ..Default::default()
@@ -532,7 +734,10 @@ mod tests {
 
     #[test]
     fn hardware_id_match_is_case_insensitive_and_substring_safe() {
-        assert!(matches_hardware_id("MONITOR\\CHOSHI_VDD_01\\{abc}", CHOSHI_VDD_ID));
+        assert!(matches_hardware_id(
+            "MONITOR\\CHOSHI_VDD_01\\{abc}",
+            CHOSHI_VDD_ID
+        ));
         assert!(matches_hardware_id("choshi_vdd_01", CHOSHI_VDD_ID));
         assert!(!matches_hardware_id("MONITOR\\DEL\\1234", CHOSHI_VDD_ID));
         assert!(!matches_hardware_id("CHOSHI_VDD_01", ""));
@@ -545,7 +750,10 @@ mod tests {
             monitor("MONITOR\\CHOSHI_VDD_01\\2", 1920, 1200, false),
         ];
         let target = choose_target(&monitors, Some(CHOSHI_VDD_ID)).expect("target");
-        assert_eq!(target.device_name, "\\\\.\\DISPLAYMONITOR\\CHOSHI_VDD_01\\2");
+        assert_eq!(
+            target.device_name,
+            "\\\\.\\DISPLAYMONITOR\\CHOSHI_VDD_01\\2"
+        );
         assert_eq!(target.width, 1920);
     }
 
@@ -553,13 +761,39 @@ mod tests {
     fn lock_falls_back_to_native_panel_and_never_guesses() {
         let monitors = [
             monitor("MONITOR\\DEL\\1", 1920, 1080, true),
-            monitor("MONITOR\\CHOSHI_VDD_01\\2", PANEL_WIDTH, PANEL_HEIGHT, false),
+            monitor(
+                "MONITOR\\CHOSHI_VDD_01\\2",
+                PANEL_WIDTH,
+                PANEL_HEIGHT,
+                false,
+            ),
         ];
         let target = choose_target(&monitors, Some("MISSING")).expect("panel fallback");
         assert!(target.is_panel());
 
         let no_panel = [monitor("MONITOR\\DEL\\1", 1920, 1080, true)];
         assert_eq!(choose_target(&no_panel, None), None);
+    }
+
+    fn panel(width: u32, height: u32, rotation: u16) -> PanelMetrics {
+        PanelMetrics {
+            width_px: width,
+            height_px: height,
+            density_dpi: 264,
+            rotation,
+            is_foldable: false,
+            fold_state: None,
+        }
+    }
+
+    fn claim(serial: &str, slot: usize, panel: Option<PanelMetrics>) -> DeviceClaim {
+        DeviceClaim {
+            serial: serial.to_owned(),
+            slot,
+            video_port: crate::session::FIRST_VIDEO_PORT + 2 * slot as u16,
+            input_port: crate::session::FIRST_INPUT_PORT + 2 * slot as u16,
+            panel,
+        }
     }
 
     #[test]
@@ -571,12 +805,90 @@ mod tests {
     }
 
     #[test]
+    fn presets_follow_the_reported_panel() {
+        let phone = presets_for(Some(&panel(2400, 1080, 0)));
+        assert_eq!(phone.len(), 3);
+        assert_eq!((phone[0].width, phone[0].height), (2400, 1080));
+        assert_eq!((phone[1].width, phone[1].height), (1800, 810));
+        assert_eq!((phone[2].width, phone[2].height), (1200, 540));
+        assert_eq!(phone[1].label, "1800x810");
+
+        let portrait = presets_for(Some(&panel(1080, 2400, 0)));
+        assert_eq!((portrait[0].width, portrait[0].height), (1080, 2400));
+
+        let rotated = presets_for(Some(&panel(2400, 1080, 90)));
+        assert_eq!((rotated[0].width, rotated[0].height), (1080, 2400));
+
+        assert_eq!(
+            preset_for_panel(Some(&panel(2400, 1080, 0)), 1600, 720).width,
+            1200
+        );
+    }
+
+    #[test]
+    fn slots_map_to_distinct_virtual_displays() {
+        let monitors = [
+            monitor_at(
+                r"\\.\DISPLAY1",
+                r"MONITOR\CHOSHI_VDD_01\1",
+                PANEL_WIDTH,
+                PANEL_HEIGHT,
+            ),
+            monitor_at(r"\\.\DISPLAY2", r"MONITOR\CHOSHI_VDD_01\2", 2400, 1080),
+            monitor_at(r"\\.\DISPLAY3", r"MONITOR\DEL\3", 1920, 1080),
+        ];
+        let claims = [
+            claim("A", 0, Some(panel(PANEL_WIDTH, PANEL_HEIGHT, 0))),
+            claim("B", 1, Some(panel(2400, 1080, 0))),
+        ];
+        let targets = device_targets(&monitors, &claims);
+        assert_eq!(targets.len(), 2);
+        assert_eq!(
+            targets[0]
+                .target
+                .as_ref()
+                .map(|target| target.device_name.as_str()),
+            Some(r"\\.\DISPLAY1")
+        );
+        assert_eq!(
+            targets[1]
+                .target
+                .as_ref()
+                .map(|target| target.device_name.as_str()),
+            Some(r"\\.\DISPLAY2")
+        );
+        assert_eq!(targets[0].display_instance, 1);
+        assert_eq!(targets[1].display_instance, 2);
+        assert_eq!(targets[0].aspect, "16:10");
+        assert_eq!(targets[1].aspect, "20:9");
+        assert_eq!(targets[1].presets[0].width, 2400);
+    }
+
+    #[test]
+    fn a_device_without_the_vdd_id_matches_its_own_panel_size() {
+        let monitors = [
+            monitor_at(r"\\.\DISPLAY1", r"MONITOR\DEL\1", 1920, 1080),
+            monitor_at(r"\\.\DISPLAY2", r"MONITOR\SAM\2", 2400, 1080),
+        ];
+        let target = choose_target_for_slot(
+            &monitors,
+            Some(CHOSHI_VDD_ID),
+            Some(&panel(2400, 1080, 0)),
+            0,
+        )
+        .expect("panel-size fallback");
+        assert_eq!(target.device_name, r"\\.\DISPLAY2");
+    }
+
+    #[test]
     fn monitor_json_carries_the_lock_target() {
         let json = monitors_json();
         let value: serde_json::Value = serde_json::from_str(&json).expect("json");
         assert_eq!(value["preferred_id"], CHOSHI_VDD_ID);
         assert_eq!(value["panel"]["width"], PANEL_WIDTH);
+        assert_eq!(value["max_devices"], MAX_DEVICES);
         assert_eq!(value["presets"].as_array().map(|a| a.len()), Some(3));
+        assert!(value["devices"].is_array());
     }
 
     fn names(values: &[&str]) -> Vec<String> {
@@ -721,6 +1033,35 @@ mod tests {
             anchors.order(&names(&[r"MONITOR\CHOSHI_VDD_01\1", r"MONITOR\DEL\2",])),
             vec![0, 1],
             "the late insertion happens once"
+        );
+    }
+
+    #[test]
+    fn multiple_virtual_displays_anchor_ahead_together() {
+        let mut anchors = DisplayAnchors::new();
+        anchors.set_enabled(true);
+        assert_eq!(anchors.order(&names(&[r"MONITOR\DEL\2"])), vec![0]);
+
+        let with_two = names(&[
+            r"MONITOR\DEL\2",
+            r"MONITOR\CHOSHI_VDD_01\1",
+            r"MONITOR\CHOSHI_VDD_01\2",
+        ]);
+        assert_eq!(
+            anchors.order(&with_two),
+            vec![1, 2, 0],
+            "both instances take display slots ahead of the physical monitor"
+        );
+
+        let reordered = names(&[
+            r"MONITOR\CHOSHI_VDD_01\2",
+            r"MONITOR\DEL\2",
+            r"MONITOR\CHOSHI_VDD_01\1",
+        ]);
+        assert_eq!(
+            anchors.order(&reordered),
+            vec![2, 0, 1],
+            "instance order stays stable across a renumber"
         );
     }
 }
