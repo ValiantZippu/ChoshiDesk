@@ -27,6 +27,7 @@ pub mod bitrate;
 pub mod display_lock;
 pub mod input_dispatch;
 pub mod input_lane;
+pub mod kvm;
 pub mod lane;
 pub mod panel;
 pub mod session;
