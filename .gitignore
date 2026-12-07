@@ -73,3 +73,7 @@ flutter/web/
 reference/
 
 reference/
+# RE artifacts (kept locally but not tracked)
+reference/
+tools/
+
