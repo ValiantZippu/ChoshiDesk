@@ -1,5 +1,5 @@
 # Dedicated ChoshiDesk build & release pipeline.
-name: ChoshiDesk Build & Release
+name: ChoshiDesk Build & Release (v0.2.0 Release)
 
 on:
   workflow_dispatch:
