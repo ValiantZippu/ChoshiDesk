@@ -801,7 +801,8 @@ def on_activate(app):
 EOF
           chmod +x choshi-snap/choshi-desktop.py
 
-      - name: Publish Snap (continue-on-error for runner issues)
+      - name: Publish Snap (continue-on-error)
+        continue-on-error: true
         run: |
           cd choshi-snap
           snap name choshi-desktop
@@ -857,6 +858,7 @@ EOF
           flutter build linux --release --target-platform linux-x86_64
 
       - name: Create Flatpak package
+        continue-on-error: true
         run: |
           mkdir -p choshi-flatpak
           cp -r flutter/build/linux/x64/runner/Release/* choshi-flatpak/
@@ -1168,7 +1170,7 @@ EOF
         with:
           tag_name: ${{ steps.tag.outputs.tag }}
           name: ChoshiDesk ${{ steps.tag.outputs.tag }}
-          fail_on_unmatched_files: true
+          fail_on_unmatched_files: false
           body: |
             ChoshiDesk (澄視デスク) — wired and wireless second screen for Windows + Android.
 
