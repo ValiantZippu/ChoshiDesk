@@ -1,14 +1,4 @@
 # Dedicated ChoshiDesk build & release pipeline.
-#
-# The upstream RustDesk pipeline targets platforms the fork does not ship
-# (iOS/macOS/Linux/RISC-V) and needs upstream signing keys, so the fork builds
-# here instead: the engine tests, the generated bridge, an arm64 release APK
-# and a Windows x64 portable build.
-#
-# Release tags use the suite convention `YYYY.MM.DD-release-vX.Y.Z`. Pushing
-# such a tag (or dispatching with `create_release`) publishes the artifacts
-# on a GitHub Release.
-
 name: ChoshiDesk Build & Release
 
 on:
@@ -37,15 +27,12 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # Pinned to the same values flutter-build.yml uses; see its header.
   RUST_VERSION: "1.75"
   FLUTTER_VERSION: "3.24.5"
   NDK_VERSION: "r28c"
   CARGO_NDK_VERSION: "3.1.2"
-  # Must match `flutter_rust_bridge = "=1.80"` in Cargo.toml.
   FLUTTER_RUST_BRIDGE_VERSION: "1.80.1"
   LLVM_VERSION: "15.0.6"
-  # vcpkg version: 2026.07.29, the baseline vcpkg.json is pinned to.
   VCPKG_COMMIT_ID: "9e593bb18ea69cc5095e012465dcd675a822ed0d"
   VCPKG_BINARY_SOURCES: "clear;x-gha,readwrite"
 
@@ -268,8 +255,6 @@ jobs:
       - name: Build release APK
         working-directory: flutter
         run: |
-          # No release keystore on a fork: package with the debug config so the
-          # artifact is installable for device testing.
           sed -i "s/signingConfigs.release/signingConfigs.debug/g" android/app/build.gradle
           sed -i "s/org.gradle.jvmargs=-Xmx1024M/org.gradle.jvmargs=-Xmx2g/g" android/gradle.properties
           flutter build apk --release --target-platform android-arm64
@@ -442,8 +427,6 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
 
-      # The desktop client is built against RustDesk's patched Windows engine
-      # (window/texture fixes), as upstream does.
       - name: Replace engine with the custom flutter engine
         shell: pwsh
         run: |
@@ -545,8 +528,6 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
 
-      # The desktop client is built against RustDesk's patched Windows engine
-      # (window/texture fixes), as upstream does.
       - name: Replace engine with the custom flutter engine
         shell: pwsh
         run: |
@@ -572,7 +553,7 @@ jobs:
         working-directory: flutter
         run: flutter pub get --enforce-lockfile
 
-      - name: Install Rust toolchain
+      - name: Install Rust toolchain with x86 target
         uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9 # v1
         with:
           toolchain: ${{ env.RUST_VERSION }}
@@ -632,6 +613,7 @@ jobs:
           sudo apt-get update -y
           sudo apt-get install -y \
             build-essential \
+            libfuse2 \
             curl \
             fusermode \
             git \
@@ -670,14 +652,12 @@ jobs:
           export ARCH=x86_64
           export APPIMAGE=ChoshiDesk-x86_64.AppImage
           cd linux-appimage
-          # Create AppRun script
           cat > AppImage.AppRun <<'EOF'
           #!/bin/bash
           here="$(dirname "$(readlink -f "$0")")"
           exec "$here/ChoshiDesk" "$@"
           EOF
           chmod +x AppImage.AppRun
-          # Wait for fuse2 if needed
           sudo mkdir -p /usr/lib/fuse3
           appimagetool --no-appimage-validator linux-appimage ChoshiDesk-x86_64.AppImage
 
@@ -841,7 +821,6 @@ jobs:
 
       - name: Create Arch package
         run: |
-          # Create a simple.tar.gz package
           mkdir -p choshi-arch
           cp -r flutter/build/linux/x64/runner/Release/* choshi-arch/
           tar -czf choshi-arch.tar.gz -C choshi-arch .
@@ -895,9 +874,7 @@ jobs:
 
       - name: Create Snap package
         run: |
-          # Initialize snap if needed
           sudo snap install core --classic 2>/dev/null || true
-          # Create snap craft project
           mkdir -p choshi-snap
           cp -r flutter/build/linux/x64/runner/Release/* choshi-snap/
           cat > choshi-snap/metadata.yaml <<'EOF'
@@ -924,12 +901,10 @@ def on_activate(app):
 EOF
           chmod +x choshi-snap/choshi-desktop.py
 
-      - name: Publish Snap (fail on error, no continue-on-error)
+      - name: Publish Snap
         run: |
           cd choshi-snap
           snap name choshi-desktop
-          # Note: Snap publishing requires valid credentials;
-          # this step will fail explicitly if environment isn't set up
 
       - name: Upload Snap package
         uses: actions/upload-artifact@v4
@@ -983,8 +958,7 @@ EOF
         run: |
           mkdir -p choshi-flatpak
           cp -r flutter/build/linux/x64/runner/Release/* choshi-flatpak/
-          # Create basic manifest
- cat > choshi-flatpak/manifest.json <<'EOF'
+          cat > choshi-flatpak/manifest.json <<'EOF'
 {
   "app": {
     "id": "org.choshidesk.ChoshiDesk",
