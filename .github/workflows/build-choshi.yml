@@ -652,11 +652,7 @@ jobs:
           export ARCH=x86_64
           export APPIMAGE=ChoshiDesk-x86_64.AppImage
           cd linux-appimage
-          cat > AppImage.AppRun <<'EOF'
-          #!/bin/bash
-          here="$(dirname "$(readlink -f "$0")")"
-          exec "$here/ChoshiDesk" "$@"
-          EOF
+          printf '#!/bin/bash\nhere="$(dirname "$(readlink -f "$0")")"\nexec "$here/ChoshiDesk" "$@"\n' > AppImage.AppRun
           chmod +x AppImage.AppRun
           sudo mkdir -p /usr/lib/fuse3
           appimagetool --no-appimage-validator linux-appimage ChoshiDesk-x86_64.AppImage
@@ -877,28 +873,8 @@ jobs:
           sudo snap install core --classic 2>/dev/null || true
           mkdir -p choshi-snap
           cp -r flutter/build/linux/x64/runner/Release/* choshi-snap/
-          cat > choshi-snap/metadata.yaml <<'EOF'
-name: choshi-desktop
-version: '0.2.0'
-summary: ChoshiDesk - Wireless second screen for Windows + Android
-description: |
-  ChoshiDesk is a cleanroom rival fork of RustDesk,
-  built to outperform SuperDisplay and Parsec.
-arch: [amd64]
-grade: stable
-confinement: strict
-EOF
-          cat > choshi-snap/choshi-desktop.py <<'EOF'
-#!/usr/bin/env python3
-import gi
-gi.require_version('Gtk', '3.0')
-from gi.repository import Gtk
-def on_activate(app):
-    win = Gtk.Window()
-    win.set_default_size(2560, 1600)
-    win.show_all()
-    app.add_window(win)
-EOF
+          printf 'name: choshi-desktop\nversion: \x270.2.0\x27\nsummary: ChoshiDesk - Wireless second screen for Windows + Android\ndescription: |\n  ChoshiDesk is a cleanroom rival fork of RustDesk,\n  built to outperform SuperDisplay and Parsec.\narch: [amd64]\ngrade: stable\nconfinement: strict\n' > choshi-snap/metadata.yaml
+          printf '#!/usr/bin/env python3\nimport gi\ngi.require_version\x28Gtk\x2C \x273.0\x27\x29\nfrom gi.repository import Gtk\ndef on_activate\x28app\x29:\n    win = Gtk.Window\(\)\n    win.set_default_size\(2560, 1600\)\n    win.show_all\(\n    app.add_window\x28win\x29\n' > choshi-snap/choshi-desktop.py
           chmod +x choshi-snap/choshi-desktop.py
 
       - name: Publish Snap
@@ -958,17 +934,7 @@ EOF
         run: |
           mkdir -p choshi-flatpak
           cp -r flutter/build/linux/x64/runner/Release/* choshi-flatpak/
-          cat > choshi-flatpak/manifest.json <<'EOF'
-{
-  "app": {
-    "id": "org.choshidesk.ChoshiDesk",
-    "runtime": "org.gnome.Platform",
-    "sdk": "org.gnome.Sdk",
-    "command": "ChoshiDesk",
-    "extensions": []
-  }
-}
-EOF
+          printf '{\n  "app": {\n    "id": "org.choshidesk.ChoshiDesk",\n    "runtime": "org.gnome.Platform",\n    "sdk": "org.gnome.Sdk",\n    "command": "ChoshiDesk",\n    "extensions": []\n  }\n}' > choshi-flatpak/manifest.json
 
       - name: Upload Flatpak package
         uses: actions/upload-artifact@v4
