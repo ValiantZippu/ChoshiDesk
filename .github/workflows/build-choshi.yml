@@ -28,6 +28,7 @@ concurrency:
 
 env:
   RUST_VERSION: "1.75"
+  # CI trigger: v0.2.0 release
   FLUTTER_VERSION: "3.24.5"
   NDK_VERSION: "r28c"
   CARGO_NDK_VERSION: "3.1.2"
