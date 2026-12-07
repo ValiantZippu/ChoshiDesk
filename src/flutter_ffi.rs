@@ -3218,6 +3218,23 @@ pub mod server_side {
         }
     }
 
+    /// Newest picture/input settings block received on the express lane, as
+    /// JSON (`{}` before the first frame). Polled by `ChoshiControlBridge`.
+    #[no_mangle]
+    pub unsafe extern "system" fn Java_ffi_FFI_choshiControlSettings(
+        mut env: JNIEnv,
+        _class: JClass,
+    ) -> jstring {
+        let json = choshi_core::tablet_lane::control_json();
+        match env.new_string(json) {
+            Ok(value) => value.into_raw(),
+            Err(err) => {
+                log::warn!("failed to marshal control settings: {err}");
+                std::ptr::null_mut()
+            }
+        }
+    }
+
     /// Keeps `enable-keyboard` in step with InputService when the Flutter UI is not running.
     #[no_mangle]
     pub unsafe extern "system" fn Java_ffi_FFI_setInputServiceOpen(
@@ -3558,6 +3575,35 @@ pub fn choshi_tablet_status() -> SyncReturn<String> {
             choshi_core::usb_bridge::DEFAULT_INPUT_PORT
         ))
     }
+}
+
+/// ChoshiDesk: send the picture, bitrate and input-mode block to one device's
+/// tablet over the express lane. The payload is the JSON designed in
+/// `reference/REPORT/03-PROTOCOL.md`; it is stored by the tablet even when the
+/// user applies it before the link is up.
+pub fn choshi_control_send(serial: String, payload: String) -> SyncReturn<String> {
+    let result = choshi_core::lane::send_control(&serial, &payload);
+    let (sent, error) = match result {
+        Ok(sent) => (sent, None),
+        Err(err) => (false, Some(err.to_string())),
+    };
+    let error = error.map_or_else(|| "null".to_owned(), |e| serde_json::json!(e).to_string());
+    SyncReturn(format!(
+        r#"{{"serial":{},"sent":{sent},"error":{error}}}"#,
+        serde_json::json!(serial)
+    ))
+}
+
+/// ChoshiDesk: pin the encoder target in kbit/s, or pass `0` for automatic.
+/// The manual value reaches `choshi_core::lane::target_kbps`, which the video
+/// QoS hook already reads on every frame.
+pub fn choshi_bitrate_manual(kbps: u32) -> SyncReturn<String> {
+    choshi_core::lane::set_manual_kbps(kbps);
+    SyncReturn(format!(
+        r#"{{"manual_kbps":{},"target_kbps":{}}}"#,
+        choshi_core::lane::manual_kbps(),
+        choshi_core::lane::target_kbps()
+    ))
 }
 
 /// ChoshiDesk: write one 20-byte express input record to the desktop peer.

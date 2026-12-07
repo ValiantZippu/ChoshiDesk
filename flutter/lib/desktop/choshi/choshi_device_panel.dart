@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_hbb/common/choshi_device_settings.dart';
 import 'package:flutter_hbb/common/choshi_session.dart';
 import 'package:flutter_hbb/common/choshi_theme.dart';
 import 'package:flutter_hbb/common/widgets/choshi_suite.dart';
+import 'package:flutter_hbb/models/platform_model.dart';
 
 /// Full per-device control surface for the Windows shell.
 ///
@@ -38,6 +40,7 @@ class ChoshiDevicePanel extends StatefulWidget {
 class _ChoshiDevicePanelState extends State<ChoshiDevicePanel> {
   ChoshiDeviceSettings? _settings;
   int _reloadToken = 0;
+  Timer? _controlDebounce;
 
   @override
   void initState() {
@@ -56,6 +59,7 @@ class _ChoshiDevicePanelState extends State<ChoshiDevicePanel> {
     final loaded = await ChoshiDeviceSettings.load(widget.serial);
     if (!mounted || token != _reloadToken) return;
     setState(() => _settings = loaded);
+    _pushControl();
   }
 
   void _update(void Function(ChoshiDeviceSettings settings) change) {
@@ -63,12 +67,38 @@ class _ChoshiDevicePanelState extends State<ChoshiDevicePanel> {
     if (settings == null) return;
     setState(() => change(settings));
     widget.onChanged?.call();
+    _controlDebounce?.cancel();
+    _controlDebounce = Timer(const Duration(milliseconds: 120), _pushControl);
   }
 
   void _persist() {
     final settings = _settings;
     if (settings == null) return;
     unawaited(settings.save(widget.serial));
+    _pushControl();
+  }
+
+  /// Sends the stored picture and input block to this device's tablet, and
+  /// pins the encoder target. Settings are pushed when the Device panel is
+  /// opened or changed.
+  void _pushControl() {
+    final settings = _settings;
+    if (settings == null) return;
+    final serial = widget.serial.trim();
+    if (serial.isEmpty) return;
+    bind.choshiControlSend(
+      serial: serial,
+      payload: jsonEncode(settings.toControlJson()),
+    );
+    bind.choshiBitrateManual(
+      kbps: settings.bitrateAuto ? 0 : settings.bitrateMbps * 1000,
+    );
+  }
+
+  @override
+  void dispose() {
+    _controlDebounce?.cancel();
+    super.dispose();
   }
 
   @override
@@ -187,15 +217,6 @@ class _ChoshiDevicePanelState extends State<ChoshiDevicePanel> {
               }).toList(),
             ),
           const SizedBox(height: 14),
-          _SliderRow(
-            label: 'Interface scale',
-            value: (settings.scalePercent - 100) / 100,
-            display: '${settings.scalePercent}%',
-            onChanged: (value) => _update(
-              (s) => s.scalePercent = 100 + (value * 100).round(),
-            ),
-            onChangeEnd: (_) => _persist(),
-          ),
           _Label('Refresh rate'),
           const SizedBox(height: 7),
           Wrap(

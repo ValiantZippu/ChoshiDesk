@@ -1025,6 +1025,7 @@ Slice C is implemented on `master` and verified by CI at `5c644a192`:
   slice can add per-device locking and the draggable arrangement canvas.
 - The reporter emits `fold_state` (the `PanelMetrics` field name); the
   requirement's `current_fold_state` wording is mapped to that field.
+- Interface/DPI Scale (requires future Android client update).
 
 ## Milestone 8 — v0.2 guided setup and per-device controls (slice D)
 
@@ -1057,13 +1058,73 @@ Slice C is implemented on `master` and verified by CI at `5c644a192`:
 
 ### Not yet backed by the engine
 
-- Desktop picture values are stored per device but are not transmitted to the
-  tablet shader: the control channel for that does not exist yet.
-- Manual bitrate, interface scale, extend/mirror, rotation lock, input mode,
-  pressure curve, tilt, hover and keyboard source are persisted settings; the
-  lane still runs its automatic rate control.
 - Resolution, driver install, link start/stop, session list and panel metrics
-  are wired to the engine.
+  are wired to the engine. Picture, bitrate and input values are wired by
+  Milestone 9 below.
+
+## Milestone 9 — v0.2 SuperDisplay study and live control channel (slice E)
+
+### Reverse engineering
+
+- The installer is an **Advanced Installer 17.0 (Caphyon)** bootstrapper, not a
+  WiX Burn bundle; its own `/extract` switch produced `superDisplay.msi`,
+  `superDisplay1.cab` and `superDisplay.aiui`.
+- The 41-file payload is in `..\reference\REPORT\win-payload\`: native
+  `MirrorService.exe`, .NET/WPF `MirrorSettings.exe`, the IddCx 1.2 UMDF display
+  driver, HID/HID-bus drivers, the WPD filter, `Wintab32.dll`, `adb.exe` and
+  `xaudio2_9redist.dll`.
+- `MirrorSettings.exe` was decompiled with ILSpy; it only controls the service,
+  Wintab and the `DisableAOAP` / `DisableADB` / `ConnectHotspot` registry flags.
+- `MirrorService.exe` imports D3D11, DXGI, Media Foundation, WinUSB and HID;
+  strings confirm `KELOCUBE_MIRR_004`, `AOAPTransport`, `MirrorClient`,
+  `DisplayClient`, `SourceTransform` and `Configuring encoder %ls (%d*%d, q=%d)`.
+- The display INF declares `UmdfExtensions = IddCx0102`, so the virtual monitor
+  is an IddCx 1.2 user-mode driver, not a WDDM mirror driver.
+- **SuperDisplay has no picture, shader or bitrate message.** The host encoder
+  takes a quality value from the client's `Configure` packet and the `qH264`
+  registry value; colour controls are local to the Android renderer. The
+  reports are in `..\reference\REPORT\` (`00`–`09`), with jadx/apktool output
+  and the extracted host under `win-payload` / `win-decompiled`.
+
+### Implementation
+
+- `crates/choshi-core/src/input_lane.rs`: `CSH1` control frame
+  (magic, little-endian length, UTF-8 JSON) with a 4 KiB cap.
+- `crates/choshi-core/src/lane.rs`: desktop writer, per-serial cache and replay
+  on reconnect, plus a test that the frame survives until the lane connects.
+  Cache insertion, direct writes and reconnect replay share the writer lock, so
+  an older cached block cannot land after a newer one. `static_crisp` is parsed
+  from the block and gates `take_sharp_frame_request`; `bitrate_kbps` is also
+  parsed there, alongside `choshi_bitrate_manual`.
+- `crates/choshi-core/src/tablet_lane.rs`: tablet reader, latest-block storage,
+  `control_json()`, and a test that a desktop frame reaches the tablet.
+- `src/flutter_ffi.rs`: `choshi_control_send`, `choshi_bitrate_manual` and the
+  Android `Java_ffi_FFI_choshiControlSettings` export.
+- Android: `ChoshiShaderParams` gained `cas`; `ChoshiGlRenderer` gained a
+  `uCasEnabled` uniform that bypasses CAS; the shader model applies remote
+  sharpness, contrast, black floor, gamma, saturation, CAS and interface scale.
+- Tablet input: `choshi_express_input.dart` applies input mode, pressure curve,
+  tilt and hover-cursor flags from the block, and applies the tablet sheet's own
+  input settings immediately. Both sides only apply a block when it changes, so
+  a local tablet choice is not undone by an unchanged desktop block.
+- Interface scale: removed from the UI (known limit, see below).
+- Desktop: the device panel pushes the block on every change and on device
+  load; `video_qos.rs` treats a manual target as authoritative instead of a
+  ceiling.
+- Web: `flutter/lib/web/bridge.dart` has no-op counterparts for the two new FFI
+  calls so the Web target still compiles.
+
+### Verification
+
+- `cargo test -p choshi-core`: 63 passed, 0 failed.
+- `dart analyze` on every modified Dart file: 0 errors, 0 warnings (only
+  pre-existing deprecation infos).
+- Ghidra 12.2 / Temurin 25 decompiled 1734/2111 `MirrorService.exe` functions
+  and 2731/2890 `superdisplay_display.dll` functions into
+  `..\reference\REPORT\ghidra-out\win\`; the host parser confirms the asymmetric
+  framing, the `Configure` layout and the absence of a shader/bitrate message.
+- Root `cargo check --lib` remains blocked locally by the missing `VCPKG_ROOT`;
+  the CI Windows and Android jobs supply the toolchain.
 
 ## Next step
 
@@ -1102,6 +1163,16 @@ Slice C is implemented on `master` and verified by CI at `5c644a192`:
    remains outside this repo until a signed driver/APO exists.
 8. **v0.2 universal multi-device work.** Slice C is complete as of
    2026-12-06: per-device transport and ports, panel reporting, per-device
-   display targeting and the registry-bound sidebar are in. Remaining: a
-   per-device display lock for more than one `CHOSHI_VDD_01` instance and the
-   draggable arrangement canvas. Slice D UI has not been started.
+   display targeting and the registry-bound sidebar are in. Slice D (desktop and
+   tablet controls) and Slice E (SuperDisplay RE) are implemented as of
+   2026-12-07; the picture/bitrate/input/scale block travels on the `CSH1`
+   express frame. Remaining: a per-device display lock for more than one
+   `CHOSHI_VDD_01` instance and the draggable arrangement canvas.
+9. **Device-test Slice D/E on the S5e.** Change every picture slider and the CAS
+   toggle on the tablet pill and confirm the GLES output changes; set a manual
+   bitrate and confirm the encoder target is pinned; switch pen/touch modes and
+   confirm touch suppression; toggle tilt/hover and confirm the pen records.
+   Unplug and replug the cable after a change to confirm the desktop lane
+   replays the cached block.
+10. **Device-test Slice E controls (sliders, CAS, manual bitrate, pen modes).**
+    Run the real-device checklist from item 9 above on the S5e.

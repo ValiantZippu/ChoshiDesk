@@ -33,4 +33,5 @@ object FFI {
     external fun setChoshiVideoSink(sink: Any?, active: Boolean)
     external fun setChoshiVideoReady(display: Int, ready: Boolean)
     external fun choshiPanelMetrics(json: String)
+    external fun choshiControlSettings(): String
 }

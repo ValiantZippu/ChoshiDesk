@@ -811,11 +811,18 @@ impl VideoQoS {
         }
         // The Choshi express lane publishes an AIMD target for the wired link.
         // While it is live it is an extra ceiling; without telemetry the delay
-        // controller above is the only one, exactly as upstream.
+        // controller above is the only one, exactly as upstream. A manual
+        // target from the device panel replaces the controller instead.
         let lane_target_kbps = choshi_core::lane::target_kbps();
         if lane_target_kbps > 0 && current_bitrate > 0 {
             let cap = current_ratio * lane_target_kbps as f32 / current_bitrate as f32;
-            v = v.min(cap);
+            // A manual target from the device panel is authoritative; automatic
+            // mode keeps the lane target as an extra ceiling only.
+            v = if choshi_core::lane::manual_kbps() > 0 {
+                cap
+            } else {
+                v.min(cap)
+            };
         }
 
         self.ratio = v.clamp(min, max);

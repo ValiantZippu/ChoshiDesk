@@ -1,10 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 
 import '../common.dart';
+import '../common/choshi_device_settings.dart';
 import 'platform_model.dart';
 
 /// Tablet-side writer for the express input lane.
@@ -47,22 +50,45 @@ class ChoshiExpressInput {
 
   static bool _connected = false;
   static Timer? _poller;
+  static const MethodChannel _controlChannel = MethodChannel('choshi/video');
+  static const int _modePenOnly = 1;
+  static int _inputMode = 0;
+  static double _pressureExponent = 1.0;
+  static bool _tiltEnabled = true;
+  static bool _hoverCursor = true;
+  static String? _lastControlRaw;
 
   /// Whether the desktop currently holds the express connection.
   static bool get active => _connected;
+
+  static ChoshiInputMode get inputMode => switch (_inputMode) {
+        1 => ChoshiInputMode.penOnly,
+        2 => ChoshiInputMode.multiTouch,
+        _ => ChoshiInputMode.penPalm,
+      };
+
+  static ChoshiPressureCurve get pressureCurve => _pressureExponent == 1.35
+      ? ChoshiPressureCurve.soft
+      : _pressureExponent == 0.7
+          ? ChoshiPressureCurve.firm
+          : ChoshiPressureCurve.linear;
+
+  static bool get tiltEnabled => _tiltEnabled;
+
+  static bool get hoverCursorEnabled => _hoverCursor;
 
   /// Starts polling the lane state on the tablet. No-op on other hosts and
   /// safe to call more than once.
   static void startPolling() {
     if (kIsWeb || !isAndroid || _poller != null) return;
-    _refresh();
-    _poller = Timer.periodic(_pollInterval, (_) => _refresh());
+    unawaited(_refresh());
+    _poller = Timer.periodic(_pollInterval, (_) => unawaited(_refresh()));
   }
 
   /// Forces the next send to skip the lane, e.g. when a session closes.
   static void markDisconnected() => _connected = false;
 
-  static void _refresh() {
+  static Future<void> _refresh() async {
     try {
       final status = jsonDecode(bind.choshiTabletStatus()) as Map;
       _connected = status['state'] == 'connected';
@@ -71,6 +97,66 @@ class ChoshiExpressInput {
       _connected = false;
       debugPrint('choshi tablet status poll failed: $e');
     }
+    await _refreshControl();
+  }
+
+  /// Applies the input half of the desktop's control block: `pen_only` stops
+  /// touch records, and the pressure curve shapes every pen sample. The block
+  /// is only applied when it changes, so a choice made on the tablet is not
+  /// undone by the next poll of an unchanged block.
+  static Future<void> _refreshControl() async {
+    try {
+      final raw = await _controlChannel.invokeMethod<String>('controlSettings');
+      if (raw == null || raw == '{}' || raw == _lastControlRaw) return;
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return;
+      _lastControlRaw = raw;
+      _applyFields(
+        inputMode: decoded['input_mode'] is String
+            ? decoded['input_mode'] as String
+            : null,
+        pressureCurve: decoded['pressure_curve'] is String
+            ? decoded['pressure_curve'] as String
+            : null,
+        tilt: decoded['tilt'] != false,
+        hoverCursor: decoded['hover_cursor'] != false,
+      );
+    } on MissingPluginException {
+      // Desktop hosts have no shader channel; keep the defaults.
+    } on PlatformException catch (e) {
+      debugPrint('choshi control settings poll failed: ${e.message}');
+    }
+  }
+
+  /// Applies the tablet's own input settings. The desktop's block still wins
+  /// when the user changes it, because that produces a new payload.
+  static void applyLocalSettings(ChoshiDeviceSettings settings) {
+    _applyFields(
+      inputMode: settings.inputMode.id,
+      pressureCurve: settings.pressureCurve.id,
+      tilt: settings.tilt,
+      hoverCursor: settings.hoverCursor,
+    );
+  }
+
+  static void _applyFields({
+    required String? inputMode,
+    required String? pressureCurve,
+    required bool tilt,
+    required bool hoverCursor,
+  }) {
+    _inputMode = switch (inputMode) {
+      'pen_only' => _modePenOnly,
+      'multi_touch' => 2,
+      _ => 0,
+    };
+    _pressureExponent = switch (pressureCurve) {
+      'soft' => 0.7,
+      'firm' => 1.35,
+      _ => 1.0,
+    };
+    _tiltEnabled = tilt;
+    _hoverCursor = hoverCursor;
   }
 
   /// Forwards an absolute mouse position with the current button mask.
@@ -109,6 +195,7 @@ class ChoshiExpressInput {
     bool inverted = false,
   }) {
     if (!_connected) return false;
+    if (hover && !_hoverCursor) return false;
     var flags = 0;
     if (hover) flags |= _flagHover;
     if (down) flags |= _flagContactBegin;
@@ -121,9 +208,11 @@ class ChoshiExpressInput {
       buttons: buttons,
       x: x,
       y: y,
-      pressure: (pressure.clamp(0.0, 1.0) * _pressureMax).round(),
-      tiltX: tiltX,
-      tiltY: tiltY,
+      pressure:
+          (math.pow(pressure.clamp(0.0, 1.0), _pressureExponent) * _pressureMax)
+              .round(),
+      tiltX: _tiltEnabled ? tiltX : 0,
+      tiltY: _tiltEnabled ? tiltY : 0,
     );
   }
 
@@ -136,7 +225,7 @@ class ChoshiExpressInput {
     bool down = false,
     bool up = false,
   }) {
-    if (!_connected) return false;
+    if (!_connected || _inputMode == _modePenOnly) return false;
     var flags = 0;
     if (down) flags |= _flagContactBegin;
     if (up) flags |= _flagContactEnd;

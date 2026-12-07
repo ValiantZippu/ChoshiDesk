@@ -14,7 +14,6 @@ class ChoshiDeviceSettings {
     this.width = 0,
     this.height = 0,
     this.refreshHz = 60,
-    this.scalePercent = 100,
     this.extend = true,
     this.rotationLocked = false,
     this.cas = true,
@@ -40,7 +39,6 @@ class ChoshiDeviceSettings {
       width: (json['width'] as num?)?.toInt() ?? 0,
       height: (json['height'] as num?)?.toInt() ?? 0,
       refreshHz: (json['refresh_hz'] as num?)?.toInt() ?? 60,
-      scalePercent: (json['scale_percent'] as num?)?.toInt() ?? 100,
       extend: json['extend'] != false,
       rotationLocked: json['rotation_locked'] == true,
       cas: json['cas'] != false,
@@ -74,7 +72,6 @@ class ChoshiDeviceSettings {
   int width;
   int height;
   int refreshHz;
-  int scalePercent;
   bool extend;
   bool rotationLocked;
 
@@ -101,7 +98,6 @@ class ChoshiDeviceSettings {
         'width': width,
         'height': height,
         'refresh_hz': refreshHz,
-        'scale_percent': scalePercent,
         'extend': extend,
         'rotation_locked': rotationLocked,
         'cas': cas,
@@ -119,6 +115,23 @@ class ChoshiDeviceSettings {
         'tilt': tilt,
         'hover_cursor': hoverCursor,
         'keyboard_source': keyboardSource.id,
+      };
+
+  /// Wire form for `choshiControlSend`; the keys match
+  /// `reference/REPORT/03-PROTOCOL.md`. `bitrate_kbps: 0` means automatic.
+  Map<String, dynamic> toControlJson() => <String, dynamic>{
+        'sharpness': sharpness,
+        'contrast': contrast,
+        'black': blackLevel,
+        'gamma': gamma,
+        'saturation': saturation,
+        'cas': cas,
+        'static_crisp': staticCrisp,
+        'bitrate_kbps': bitrateAuto ? 0 : bitrateMbps * 1000,
+        'input_mode': inputMode.id,
+        'pressure_curve': pressureCurve.id,
+        'tilt': tilt,
+        'hover_cursor': hoverCursor,
       };
 
   void applyPreset(ChoshiColorPreset preset) {

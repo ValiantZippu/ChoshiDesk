@@ -15,7 +15,7 @@
 
 use std::{
     collections::{HashMap, VecDeque},
-    io::Write,
+    io::{ErrorKind, Read, Write},
     net::{Ipv4Addr, TcpListener, TcpStream},
     sync::{
         atomic::{AtomicBool, AtomicU32, Ordering},
@@ -29,7 +29,7 @@ use serde::Serialize;
 
 use crate::{
     bitrate::ACK_INTERVAL_MS,
-    input_lane::{ExpressInputPacket, ExpressPanel, ExpressTelemetry},
+    input_lane::{ControlReader, ExpressInputPacket, ExpressPanel, ExpressTelemetry},
     panel::PanelMetrics,
     Result,
 };
@@ -164,7 +164,12 @@ impl Feed {
 
 /// The tablet runs one local lane; the local video pipeline reports into it.
 fn local_feed() -> Option<Arc<Shared>> {
-    with_lanes(|lanes| lanes.values().next().map(|lane| lane.shared.clone()))
+    with_lanes(|lanes| {
+        lanes
+            .get("local")
+            .or_else(|| lanes.values().next())
+            .map(|lane| lane.shared.clone())
+    })
 }
 
 /// Reports how long a decoded frame waited in the video queue.
@@ -278,6 +283,8 @@ struct Shared {
     writer: Mutex<Option<TcpStream>>,
     /// Latest panel report, resent when the desktop reconnects.
     last_panel: Mutex<Option<PanelMetrics>>,
+    /// Newest desktop-to-tablet control frame, as received JSON.
+    control: Mutex<Option<String>>,
     feed: Feed,
 }
 
@@ -349,11 +356,19 @@ pub fn start(config: TabletLaneConfig) -> Result<TabletLaneStatus> {
         port,
         ..TabletLaneStatus::default()
     };
+    // The pending report belongs to this tablet's own display, not to a lane
+    // that another device's serial happens to address.
+    let pending_panel = if key == "local" {
+        lock(&PENDING_PANEL).take()
+    } else {
+        None
+    };
     let shared = Arc::new(Shared {
         stop: AtomicBool::new(false),
         status: Mutex::new(status.clone()),
         writer: Mutex::new(None),
-        last_panel: Mutex::new(lock(&PENDING_PANEL).take()),
+        last_panel: Mutex::new(pending_panel),
+        control: Mutex::new(None),
         feed: Feed::default(),
     });
     let worker_shared = shared.clone();
@@ -494,6 +509,68 @@ pub fn is_connected() -> bool {
     status().state == TabletLaneState::Connected
 }
 
+/// Newest picture/input settings the desktop sent, or `{}` before the first
+/// frame. The Android shader polls this while a session is running.
+pub fn control_json() -> String {
+    let Some(shared) = local_feed() else {
+        return "{}".to_owned();
+    };
+    let latest = lock(&shared.control).clone();
+    latest.unwrap_or_else(|| "{}".to_owned())
+}
+
+fn spawn_control_reader(shared: &Arc<Shared>, stream: &TcpStream) {
+    let Ok(reader) = stream.try_clone() else {
+        log::warn!("choshi tablet lane could not clone the socket for control frames");
+        return;
+    };
+    let control_shared = shared.clone();
+    if let Err(err) = thread::Builder::new()
+        .name("choshi-control".to_owned())
+        .spawn(move || control_loop(control_shared, reader))
+    {
+        log::warn!("choshi tablet lane could not start the control reader: {err}");
+    }
+}
+
+/// Reads the reverse direction of the express socket. Nothing else reads it, so
+/// a control frame can never interleave with the tablet's own records.
+fn control_loop(shared: Arc<Shared>, mut stream: TcpStream) {
+    if let Err(err) = stream.set_read_timeout(Some(ACCEPT_POLL)) {
+        log::warn!("choshi control reader could not set a read timeout: {err}");
+    }
+    let mut reader = ControlReader::new();
+    let mut chunk = [0u8; 512];
+    let mut invalid_logged = false;
+    while !shared.stop.load(Ordering::SeqCst) {
+        match stream.read(&mut chunk) {
+            Ok(0) => break,
+            Ok(count) => {
+                let result = reader.push(&chunk[..count], |body| {
+                    match std::str::from_utf8(body)
+                        .ok()
+                        .filter(|json| serde_json::from_str::<serde_json::Value>(json).is_ok())
+                    {
+                        Some(json) => *lock(&shared.control) = Some(json.to_owned()),
+                        None => log::warn!("tablet lane ignored a control frame that is not JSON"),
+                    }
+                });
+                if let Err(err) = result {
+                    if !invalid_logged {
+                        invalid_logged = true;
+                        log::warn!("tablet lane dropped a bad control frame: {err}");
+                    }
+                }
+            }
+            Err(err) if matches!(err.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) => {}
+            Err(err) => {
+                log::trace!("tablet lane control reader stopped: {err}");
+                break;
+            }
+        }
+    }
+}
+
 /// Writes one express input packet to the desktop, or returns `Ok(false)` when
 /// no desktop is connected. A write failure drops the writer; the desktop's
 /// reconnect loop takes over from there.
@@ -576,6 +653,7 @@ fn run(shared: Arc<Shared>, listener: TcpListener) {
                         Err(err) => log::warn!("stored panel report is invalid: {err}"),
                     }
                 }
+                spawn_control_reader(&shared, &stream);
                 stream_telemetry(&shared, &stream);
                 *lock(&shared.writer) = None;
                 shared.update(|status| status.state = TabletLaneState::Listening);
@@ -764,5 +842,37 @@ mod tests {
         let stopped = stop("");
         assert_eq!(stopped.state, TabletLaneState::Stopped);
         assert!(!is_connected(), "a stopped lane is not connected");
+    }
+
+    #[test]
+    fn desktop_control_frame_reaches_the_tablet() {
+        let serial = "control-frame-device";
+        let bound = start(TabletLaneConfig {
+            serial: serial.to_owned(),
+            port: 0,
+        })
+        .expect("bind ephemeral port");
+        let address = std::net::SocketAddr::from((Ipv4Addr::LOCALHOST, bound.port));
+        let mut client =
+            Client::connect_timeout(&address, Duration::from_secs(2)).expect("desktop connects");
+        client
+            .write_all(&crate::input_lane::encode_control(r#"{"sharpness":0.75}"#).expect("frame"))
+            .expect("control frame");
+
+        let mut latest = String::new();
+        for _ in 0..50 {
+            latest = with_lanes(|lanes| {
+                lanes
+                    .get(serial)
+                    .and_then(|lane| lock(&lane.shared.control).clone())
+                    .unwrap_or_default()
+            });
+            if !latest.is_empty() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert_eq!(latest, r#"{"sharpness":0.75}"#);
+        stop(serial);
     }
 }

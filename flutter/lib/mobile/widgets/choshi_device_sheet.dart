@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/common/choshi_device_settings.dart';
 import 'package:flutter_hbb/common/choshi_theme.dart';
+import 'package:flutter_hbb/common/choshi_ui_scale.dart';
+import 'package:flutter_hbb/models/choshi_express_input.dart';
 
 /// Picture, display and input controls for the tablet, as a bottom sheet.
 ///
@@ -49,6 +51,10 @@ class _ChoshiDeviceSheetState extends State<ChoshiDeviceSheet> {
     loaded.blackLevel = model.blackLevel;
     loaded.gamma = model.gamma;
     loaded.saturation = model.saturation;
+    loaded.inputMode = ChoshiExpressInput.inputMode;
+    loaded.pressureCurve = ChoshiExpressInput.pressureCurve;
+    loaded.tilt = ChoshiExpressInput.tiltEnabled;
+    loaded.hoverCursor = ChoshiExpressInput.hoverCursorEnabled;
     setState(() => _settings = loaded);
   }
 
@@ -61,6 +67,7 @@ class _ChoshiDeviceSheetState extends State<ChoshiDeviceSheet> {
   void _persist() {
     final settings = _settings;
     if (settings == null) return;
+    ChoshiExpressInput.applyLocalSettings(settings);
     unawaited(settings.save(widget.serial));
   }
 
@@ -281,7 +288,7 @@ class _ChoshiDeviceSheetState extends State<ChoshiDeviceSheet> {
               _persist();
             },
           ),
-          _switchRow(
+                    _switchRow(
             palette,
             'Keep this screen upright',
             'Ignore rotation changes while the link is running.',
@@ -290,25 +297,6 @@ class _ChoshiDeviceSheetState extends State<ChoshiDeviceSheet> {
               _update((s) => s.rotationLocked = value);
               _persist();
             },
-          ),
-          _slider(
-            palette,
-            'Interface scale',
-            (settings.scalePercent - 100) / 100,
-            '${settings.scalePercent}%',
-            (value) => _update(
-              (s) => s.scalePercent = 100 + (value * 100).round(),
-            ),
-            () => _persist(),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Interface scale is applied when the link next starts.',
-            style: TextStyle(
-              fontSize: 10.5,
-              height: 1.4,
-              color: palette.textMuted,
-            ),
           ),
         ],
       ),

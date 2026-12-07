@@ -11,7 +11,7 @@
 
 use std::{
     collections::HashMap,
-    io::{ErrorKind, Read},
+    io::{ErrorKind, Read, Write},
     net::{SocketAddr, TcpStream},
     sync::{
         atomic::{AtomicBool, AtomicU32, Ordering},
@@ -26,7 +26,7 @@ use serde::Serialize;
 use crate::{
     bitrate::{BitrateController, ACK_INTERVAL_MS},
     input_dispatch::InputDispatch,
-    input_lane::{ExpressFrame, ExpressFrameReader},
+    input_lane::{encode_control, ExpressFrame, ExpressFrameReader},
     sharp_frame::SharpFrameGate,
     usb_inspector::UsbLinkSpeed,
     ChoshiError, Result,
@@ -106,6 +106,9 @@ struct Shared {
     status: Mutex<LaneStatus>,
     target_kbps: AtomicU32,
     sharp_frame: Mutex<SharpFrameGate>,
+    /// Clone of the live socket, used for desktop-to-tablet control frames.
+    /// The reader loop keeps the original; `None` means no connection.
+    writer: Mutex<Option<TcpStream>>,
 }
 
 struct Lane {
@@ -115,6 +118,9 @@ struct Lane {
 
 static LANES: Mutex<Option<HashMap<String, Lane>>> = Mutex::new(None);
 static LAST_STATUS: Mutex<Option<HashMap<String, LaneStatus>>> = Mutex::new(None);
+/// Last control block per device. The panel can push values while the cable is
+/// out, so the newest block is replayed as soon as the lane reconnects.
+static CONTROL_CACHE: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
 
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex
@@ -124,6 +130,11 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 
 fn with_lanes<T>(f: impl FnOnce(&mut HashMap<String, Lane>) -> T) -> T {
     let mut guard = lock(&LANES);
+    f(guard.get_or_insert_with(HashMap::new))
+}
+
+fn with_control_cache<T>(f: impl FnOnce(&mut HashMap<String, String>) -> T) -> T {
+    let mut guard = lock(&CONTROL_CACHE);
     f(guard.get_or_insert_with(HashMap::new))
 }
 
@@ -180,10 +191,40 @@ impl LaneSession {
     }
 }
 
+/// Pinned encoder target set from the desktop UI, or `0` for automatic.
+static MANUAL_KBPS: AtomicU32 = AtomicU32::new(0);
+
+/// Whether the device panel wants the lossless static refinement pass. It is
+/// desktop-wide because the video service hook has no per-device context.
+static STATIC_CRISP: AtomicBool = AtomicBool::new(false);
+
+/// Pins the encoder target above the AIMD controller so the manual bitrate
+/// slider from the device panel reaches the encoder. `0` restores automatic.
+pub fn set_manual_kbps(kbps: u32) {
+    MANUAL_KBPS.store(kbps.min(200_000), Ordering::SeqCst);
+}
+
+pub fn manual_kbps() -> u32 {
+    MANUAL_KBPS.load(Ordering::SeqCst)
+}
+
+pub fn set_static_crisp(enabled: bool) {
+    STATIC_CRISP.store(enabled, Ordering::SeqCst);
+}
+
+pub fn static_crisp() -> bool {
+    STATIC_CRISP.load(Ordering::SeqCst)
+}
+
 /// Highest target any live lane currently requests, or `0` when no telemetry
 /// has arrived. The video QoS hook stays no-argument so the upstream service
 /// path is unchanged; with one wired device this is exactly its target.
+/// A manual value, when set, wins over every lane.
 pub fn target_kbps() -> u32 {
+    let manual = manual_kbps();
+    if manual > 0 {
+        return manual;
+    }
     lane_snapshots()
         .iter()
         .map(|lane| lane.target_kbps.load(Ordering::SeqCst))
@@ -191,13 +232,61 @@ pub fn target_kbps() -> u32 {
         .unwrap_or(0)
 }
 
+/// Writes one desktop-to-tablet control frame on `serial`'s express socket.
+/// The payload is cached even when that device has no live connection, so the
+/// lane replays it on the next connect instead of losing the user's choice.
+pub fn send_control(serial: &str, payload: &str) -> Result<bool> {
+    let serial = serial.trim();
+    if serial.is_empty() {
+        return Ok(false);
+    }
+    let frame = encode_control(payload)?;
+    if let Ok(settings) = serde_json::from_str::<serde_json::Value>(payload) {
+        if let Some(enabled) = settings
+            .get("static_crisp")
+            .and_then(|value| value.as_bool())
+        {
+            set_static_crisp(enabled);
+        }
+        if let Some(kbps) = settings
+            .get("bitrate_kbps")
+            .and_then(|value| value.as_u64())
+        {
+            set_manual_kbps(kbps.min(u32::MAX as u64) as u32);
+        }
+    }
+    let Some(shared) = with_lanes(|lanes| lanes.get(serial).map(|lane| lane.shared.clone())) else {
+        with_control_cache(|cache| {
+            cache.insert(serial.to_owned(), payload.to_owned());
+        });
+        return Ok(false);
+    };
+    // Cache and write under the same lock the reconnect replay uses, so an
+    // older cached block can never be written after a newer one.
+    let mut writer = lock(&shared.writer);
+    with_control_cache(|cache| {
+        cache.insert(serial.to_owned(), payload.to_owned());
+    });
+    match writer.as_mut() {
+        Some(stream) => match stream.write_all(&frame) {
+            Ok(()) => Ok(true),
+            Err(err) => {
+                *writer = None;
+                Err(err.into())
+            }
+        },
+        None => Ok(false),
+    }
+}
+
 /// Returns `true` once per input pause, after [`crate::sharp_frame::IDLE_AFTER`]
 /// of silence. The video service answers it with one static refinement pass.
 pub fn take_sharp_frame_request() -> bool {
     let now = std::time::Instant::now();
-    lane_snapshots()
+    let requested = lane_snapshots()
         .iter()
-        .any(|lane| lock(&lane.sharp_frame).poll(now))
+        .any(|lane| lock(&lane.sharp_frame).poll(now));
+    requested && static_crisp()
 }
 
 pub fn start(config: LaneConfig) -> Result<LaneStatus> {
@@ -241,6 +330,7 @@ pub fn start(config: LaneConfig) -> Result<LaneStatus> {
         status: Mutex::new(status.clone()),
         target_kbps: AtomicU32::new(0),
         sharp_frame: Mutex::new(SharpFrameGate::new()),
+        writer: Mutex::new(None),
     });
     let worker_shared = shared.clone();
     let worker = thread::Builder::new()
@@ -393,12 +483,41 @@ fn worker(shared: Arc<Shared>) {
     let address = SocketAddr::from(([127, 0, 0, 1], shared.config.port));
     while !shared.stop.load(Ordering::SeqCst) {
         match TcpStream::connect_timeout(&address, CONNECT_TIMEOUT) {
-            Ok(stream) => {
+            Ok(mut stream) => {
+                match stream.try_clone() {
+                    Ok(writer) => *lock(&shared.writer) = Some(writer),
+                    Err(err) => {
+                        shared.update(|status| status.last_error = Some(err.to_string()));
+                        sleep_unless_stopped(&shared, RETRY_INTERVAL);
+                        continue;
+                    }
+                }
+                let mut writer = lock(&shared.writer);
+                let cached = with_control_cache(|cache| cache.get(&shared.config.serial).cloned());
+                let mut write_error = None;
+                if let Some(payload) = cached {
+                    match encode_control(&payload) {
+                        Ok(frame) => {
+                            if let Some(stream) = writer.as_mut() {
+                                if let Err(err) = stream.write_all(&frame) {
+                                    *writer = None;
+                                    write_error = Some(err.to_string());
+                                }
+                            }
+                        }
+                        Err(err) => log::warn!("cached control block is invalid: {err}"),
+                    }
+                }
+                drop(writer);
+                if let Some(err) = write_error {
+                    shared.update(|status| status.last_error = Some(err));
+                }
                 shared.update(|status| {
                     status.state = LaneState::Connected;
                     status.last_error = None;
                 });
                 read_loop(&shared, stream);
+                *lock(&shared.writer) = None;
                 shared.target_kbps.store(0, Ordering::SeqCst);
                 shared.update(|status| {
                     status.state = LaneState::Connecting;
@@ -515,7 +634,9 @@ fn sleep_unless_stopped(shared: &Shared, total: Duration) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::input_lane::{ExpressInputPacket, ExpressTelemetry, TELEMETRY_KIND};
+    use crate::input_lane::{
+        ExpressInputPacket, ExpressTelemetry, CONTROL_HEADER_LEN, CONTROL_MAGIC, TELEMETRY_KIND,
+    };
 
     fn congested() -> ExpressTelemetry {
         ExpressTelemetry {
@@ -594,6 +715,20 @@ mod tests {
         assert_eq!(repeated.port, first.port);
 
         assert!(start(config("third", first.port)).is_err(), "port is owned");
+
+        let listener = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, second.port))
+            .expect("listen on the second lane port");
+        send_control("second", r#"{"gamma":1.2}"#).expect("queue control block");
+        let (mut peer, _) = listener.accept().expect("second lane worker connects");
+        peer.set_read_timeout(Some(Duration::from_secs(2)))
+            .expect("read timeout");
+        let mut header = [0u8; CONTROL_HEADER_LEN];
+        peer.read_exact(&mut header).expect("control header");
+        assert_eq!(&header[..CONTROL_MAGIC.len()], &CONTROL_MAGIC);
+        let length = u16::from_le_bytes([header[4], header[5]]) as usize;
+        let mut body = vec![0u8; length];
+        peer.read_exact(&mut body).expect("control body");
+        assert_eq!(String::from_utf8_lossy(&body), r#"{"gamma":1.2}"#);
 
         let stopped = stop("first");
         assert_eq!(stopped.state, LaneState::Stopped);

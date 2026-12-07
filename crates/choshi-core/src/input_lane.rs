@@ -17,6 +17,75 @@ use crate::{panel::PanelMetrics, ChoshiError, Result};
 /// Wire size of one express input packet.
 pub const EXPRESS_PACKET_LEN: usize = 20;
 
+/// ASCII magic that opens every desktop-to-tablet control frame. Input,
+/// telemetry and panel records are fixed 20-byte frames, so the four-byte
+/// magic cannot be mistaken for one of them.
+pub const CONTROL_MAGIC: [u8; 4] = *b"CSH1";
+/// Prefix of a control frame: magic plus a little-endian payload length.
+pub const CONTROL_HEADER_LEN: usize = CONTROL_MAGIC.len() + 2;
+/// Largest accepted control payload; the picture/input block is ~250 bytes.
+pub const CONTROL_MAX_LEN: usize = 4096;
+
+/// Frames a JSON settings block for the tablet. The header is the only framing
+/// the express lane needs in this direction.
+pub fn encode_control(payload: &str) -> Result<Vec<u8>> {
+    let body = payload.as_bytes();
+    if body.len() > CONTROL_MAX_LEN {
+        return Err(ChoshiError::InvalidControl(format!(
+            "payload is {} bytes, limit is {CONTROL_MAX_LEN}",
+            body.len()
+        )));
+    }
+    let mut frame = Vec::with_capacity(CONTROL_HEADER_LEN + body.len());
+    frame.extend_from_slice(&CONTROL_MAGIC);
+    frame.extend_from_slice(&(body.len() as u16).to_le_bytes());
+    frame.extend_from_slice(body);
+    Ok(frame)
+}
+
+/// Reassembles control frames from arbitrary socket reads. The tablet lane's
+/// reader owns one instance for the life of a connection.
+#[derive(Default)]
+pub struct ControlReader {
+    buffer: Vec<u8>,
+}
+
+impl ControlReader {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Consumes whatever arrived and hands each complete payload to `on_frame`.
+    pub fn push(&mut self, chunk: &[u8], mut on_frame: impl FnMut(&[u8])) -> Result<()> {
+        self.buffer.extend_from_slice(chunk);
+        loop {
+            if self.buffer.len() < CONTROL_HEADER_LEN {
+                return Ok(());
+            }
+            if self.buffer[..CONTROL_MAGIC.len()] != CONTROL_MAGIC {
+                self.buffer.clear();
+                return Err(ChoshiError::InvalidControl(
+                    "frame does not start with CSH1".to_owned(),
+                ));
+            }
+            let declared = u16::from_le_bytes([self.buffer[4], self.buffer[5]]) as usize;
+            if declared > CONTROL_MAX_LEN {
+                self.buffer.clear();
+                return Err(ChoshiError::InvalidControl(format!(
+                    "payload of {declared} bytes exceeds {CONTROL_MAX_LEN}"
+                )));
+            }
+            let total = CONTROL_HEADER_LEN + declared;
+            if self.buffer.len() < total {
+                return Ok(());
+            }
+            let body = self.buffer[CONTROL_HEADER_LEN..total].to_vec();
+            self.buffer.drain(..total);
+            on_frame(&body);
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
 pub enum InputKind {
@@ -638,7 +707,10 @@ mod tests {
         assert_eq!(reader.pending(), 0);
         assert_eq!(
             frames,
-            vec![ExpressFrame::Telemetry(telemetry), ExpressFrame::Input(input)]
+            vec![
+                ExpressFrame::Telemetry(telemetry),
+                ExpressFrame::Input(input)
+            ]
         );
     }
 
@@ -655,5 +727,49 @@ mod tests {
             .push(&ExpressTelemetry::default().encode(), |_| seen += 1)
             .expect("recovers after the dropped record");
         assert_eq!(seen, 1);
+    }
+}
+
+#[cfg(test)]
+mod control_tests {
+    use super::*;
+
+    #[test]
+    fn control_reader_reassembles_frames_split_across_reads() {
+        let first = encode_control(r#"{"sharpness":0.5}"#).expect("first frame");
+        let second = encode_control(r#"{"saturation":1.1}"#).expect("second frame");
+        let mut reader = ControlReader::new();
+        let mut seen: Vec<String> = Vec::new();
+
+        reader
+            .push(&first[..3], |body| {
+                seen.push(String::from_utf8_lossy(body).into_owned())
+            })
+            .expect("partial header");
+
+        let mut both = first[3..].to_vec();
+        both.extend_from_slice(&second);
+        reader
+            .push(&both, |body| {
+                seen.push(String::from_utf8_lossy(body).into_owned())
+            })
+            .expect("completed frames");
+
+        assert_eq!(
+            seen,
+            vec![
+                r#"{"sharpness":0.5}"#.to_owned(),
+                r#"{"saturation":1.1}"#.to_owned()
+            ]
+        );
+    }
+
+    #[test]
+    fn control_reader_rejects_a_payload_over_the_limit() {
+        let mut frame = CONTROL_MAGIC.to_vec();
+        frame.extend_from_slice(&((CONTROL_MAX_LEN as u16) + 1).to_le_bytes());
+        let mut reader = ControlReader::new();
+        assert!(reader.push(&frame, |_| {}).is_err());
+        assert!(encode_control(&"x".repeat(CONTROL_MAX_LEN + 1)).is_err());
     }
 }

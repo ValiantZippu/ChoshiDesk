@@ -56,6 +56,8 @@ pub enum ChoshiError {
     InvalidPacket,
     #[error("invalid panel metrics: {0}")]
     InvalidPanel(String),
+    #[error("invalid control frame: {0}")]
+    InvalidControl(String),
 }
 
 pub type Result<T> = std::result::Result<T, ChoshiError>;
