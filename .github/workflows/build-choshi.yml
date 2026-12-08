@@ -886,6 +886,7 @@ jobs:
           name: ChoshiDesk-linux-tarball
           path: ChoshiDesk-linux-x64.tar.gz
 
+      - name: Upload Tarball bundle
         uses: actions/upload-artifact@v4
         with:
           name: ChoshiDesk-linux-x64-bundle
