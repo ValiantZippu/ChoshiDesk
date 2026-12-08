@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/common/choshi_device_settings.dart';
 import 'package:flutter_hbb/common/choshi_theme.dart';
-import 'package:flutter_hbb/common/choshi_ui_scale.dart';
 import 'package:flutter_hbb/models/choshi_express_input.dart';
 
 /// Picture, display and input controls for the tablet, as a bottom sheet.
