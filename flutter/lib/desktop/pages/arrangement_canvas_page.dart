@@ -1,10 +1,11 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter_hbb/common.dart';
+
 import 'package:flutter_hbb/common/choshi_device_settings.dart';
+import 'package:flutter_hbb/common/choshi_kvm_bridge.dart';
 import 'package:flutter_hbb/common/choshi_theme.dart';
-import 'package:flutter_hbb/models/choshi_express_input.dart';
 import 'package:flutter_hbb/models/kvm.dart';
 
 /// Arrangement canvas for the KVM Hub.
@@ -25,272 +26,298 @@ class ArrangementCanvas extends StatefulWidget {
 class _ArrangementCanvasState extends State<ArrangementCanvas> {
   late ChoshiDeviceSettings _settings;
   late DisplayArrangement _arrangement;
-  late FocusMode _mode;
-  late CursorPosition _cursor;
-  late Timer _pollTimer;
-
-  // Map from display id to draggable data
-  late Map<int, _DisplayData> _displayData;
-  int? _draggingId;
+  FocusMode _mode = FocusMode.local;
+  final CursorPosition _cursor = const CursorPosition(x: 0, y: 0);
+  int? _draggingIndex;
   Offset? _dragStart;
 
   @override
   void initState() {
     super.initState();
-    _settings = ChoshiDeviceSettings.loadSync(widget.serial) ?? ChoshiDeviceSettings();
+    _settings = ChoshiDeviceSettings();
     _arrangement = DisplayArrangement.defaultArrangement();
-    _mode = FocusMode.Local;
-    _cursor = CursorPosition(x: 0, y: 0);
-    _displayData = _buildDisplayData();
-    _pollTimer = Timer.periodic(const Duration(milliseconds: 200), (_) => _pollKvmState());
+    unawaited(_loadSettings());
   }
 
-  Map<int, _DisplayData> _buildDisplayData() {
-    final data = <int, _DisplayData>{};
-    for (var d in _arrangement.displays) {
-      data[d.id] = _DisplayData(display: d);
+  Future<void> _loadSettings() async {
+    final loaded = await ChoshiDeviceSettings.load(widget.serial);
+    if (!mounted) return;
+    setState(() => _settings = loaded);
+  }
+
+  Rect _displayRect(DisplayNode display, Size canvasSize) {
+    final scaleX = canvasSize.width / math.max(1, _arrangement.canvasWidth);
+    final scaleY = canvasSize.height / math.max(1, _arrangement.canvasHeight);
+    return Rect.fromLTWH(
+      display.pos.$1 * scaleX,
+      display.pos.$2 * scaleY,
+      display.size.$1 * scaleX,
+      display.size.$2 * scaleY,
+    );
+  }
+
+  int? _hitTest(Offset local, Size canvasSize) {
+    for (var i = _arrangement.displays.length - 1; i >= 0; i--) {
+      if (_displayRect(_arrangement.displays[i], canvasSize).contains(local)) {
+        return i;
+      }
     }
-    return data;
+    return null;
   }
 
-  void _pollKvmState() {
-    // Read the latest control block JSON from the tablet lane
-    final jsonStr = ChoshiExpressInput.control_json();
+  void _startDrag(int index, Offset local) {
     setState(() {
-      // Parse and update state from the control block
-      // For now, rely on user interactions to drive changes
+      _draggingIndex = index;
+      _dragStart = local;
     });
   }
 
-  void _onEdgeCrossing(dynamic event) {
-    if (kDebugMode) {
-      debugPrint('KVM edge crossing event: $event');
-    }
+  void _updateDrag(Offset local, Size canvasSize) {
+    final index = _draggingIndex;
+    final start = _dragStart;
+    if (index == null || start == null) return;
+    final display = _arrangement.displays[index];
+    final scaleX = canvasSize.width / math.max(1, _arrangement.canvasWidth);
+    final scaleY = canvasSize.height / math.max(1, _arrangement.canvasHeight);
+    final deltaX = (local.dx - start.dx) / (scaleX == 0 ? 1 : scaleX);
+    final deltaY = (local.dy - start.dy) / (scaleY == 0 ? 1 : scaleY);
+    final maxX = math.max(0, _arrangement.canvasWidth - display.size.$1);
+    final maxY = math.max(0, _arrangement.canvasHeight - display.size.$2);
+    final moved = display.copyWith(
+      pos: (
+        (display.pos.$1 + deltaX).round().clamp(0, maxX).toInt(),
+        (display.pos.$2 + deltaY).round().clamp(0, maxY).toInt(),
+      ),
+    );
+    final displays = List<DisplayNode>.from(_arrangement.displays);
+    displays[index] = moved;
     setState(() {
-      // Reset cursor position near the new display's entry point
-    });
-  }
-
-  // -- Drag handling --
-
-  void _startDrag(int id, Offset globalPos) {
-    setState(() {
-      _draggingId = id;
-      _dragStart = globalPos;
-    });
-  }
-
-  void _updateDrag(Offset globalPos) {
-    if (_draggingId == null) return;
-    setState(() {
-      _cursor = CursorPosition(
-        x: _cursor.x + _dragStart!.dx - _dragStart!.dx,
-        y: _cursor.y + _dragStart!.dy - _dragStart!.dy,
-      );
+      _arrangement = _arrangement.copyWith(displays: displays);
+      _dragStart = local;
     });
   }
 
   void _endDrag() {
+    if (_draggingIndex == null) return;
     setState(() {
-      _draggingId = null;
+      _draggingIndex = null;
       _dragStart = null;
     });
   }
 
-  // -- UI --
+  Future<void> _saveArrangement() async {
+    final payload = KvmBridge.controlPayload(_arrangement, _mode, _cursor);
+    final sent = KvmBridge.send(widget.serial, payload);
+    await _settings.save(widget.serial);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          sent
+              ? 'Arrangement sent to ${widget.serial}'
+              : 'Arrangement saved locally; ${widget.serial} is not connected',
+        ),
+      ),
+    );
+  }
 
-  @override
-  void dispose() {
-    _pollTimer.cancel();
-    super.dispose();
+  Widget _modeBar(ChoshiPalette palette) {
+    return Container(
+      color: palette.surface,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      child: Row(
+        children: [
+          Text(
+            'Focus',
+            style: TextStyle(color: palette.textSecondary, fontSize: 12),
+          ),
+          const SizedBox(width: 10),
+          for (final mode in FocusMode.values)
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: TextButton(
+                onPressed: () => setState(() => _mode = mode),
+                style: TextButton.styleFrom(
+                  foregroundColor: _mode == mode
+                      ? palette.onAccent
+                      : palette.textSecondary,
+                  backgroundColor: _mode == mode
+                      ? palette.accent
+                      : palette.surfaceInteractive,
+                  minimumSize: const Size(0, 30),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+                child: Text(
+                  mode.name.toUpperCase(),
+                  style: const TextStyle(fontSize: 11, letterSpacing: 0.6),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final palette = ChoshiTheme.of(context).palette;
+    final palette = ChoshiPalette.of(context);
     return Scaffold(
+      backgroundColor: palette.bg,
       appBar: AppBar(
+        backgroundColor: palette.surface,
+        foregroundColor: palette.textPrimary,
         title: const Text('KVM Arrangement'),
         actions: [
           IconButton(
-            icon: const Icon(Icons.save),
+            icon: const Icon(Icons.save_outlined),
             onPressed: _saveArrangement,
-            tooltip: 'Save Arrangement',
+            tooltip: 'Save arrangement',
           ),
         ],
       ),
       body: Column(
         children: [
-          // Toolbar with mode selector and controls
-          _toolbar(context),
-          // The canvas with draggable displays
+          _modeBar(palette),
           Expanded(
-            child: GestureDetector(
-              onPanDown: (details) {
-                final hit = _displayData.entries
-                    .where((e) => e.value.contains(globalPositionFor(details.localPosition)))
-                    .map((e) => e.key)
-                    .firstOrNull;
-                if (hit != null) _startDrag(hit, details.globalPosition);
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final canvasSize =
+                    Size(constraints.maxWidth, constraints.maxHeight);
+                return GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onPanDown: (details) {
+                    final hit = _hitTest(details.localPosition, canvasSize);
+                    if (hit != null) _startDrag(hit, details.localPosition);
+                  },
+                  onPanUpdate: (details) =>
+                      _updateDrag(details.localPosition, canvasSize),
+                  onPanEnd: (_) => _endDrag(),
+                  onPanCancel: _endDrag,
+                  child: CustomPaint(
+                    painter: _ArrangementPainter(
+                      arrangement: _arrangement,
+                      cursor: _cursor,
+                      surface: palette.surface,
+                      border: palette.border,
+                      textPrimary: palette.textPrimary,
+                      textSecondary: palette.textSecondary,
+                      accent: palette.accent,
+                    ),
+                    size: canvasSize,
+                  ),
+                );
               },
-              onPanUpdate: (details) => _updateDrag(details.globalPosition),
-              onPanEnd: (_) => _endDrag(),
-              child: CustomPaint(
-                painter: _ArrangementPainter(_arrangement, _displayData, _cursor),
-                size: Size.infinity,
-              ),
             ),
           ),
-          // Mode selector and status
-          _modeBar(context),
+          Padding(
+            padding: const EdgeInsets.all(10),
+            child: Text(
+              'Drag a display to arrange it. The block is sent over the express lane.',
+              style: TextStyle(color: palette.textSecondary, fontSize: 12),
+            ),
+          ),
         ],
       ),
     );
-  }
-
-  Offset globalPositionFor(Offset local) {
-    return local;
-  }
-
-  void _saveArrangement() {
-    setState(() {
-      final payload = KvmBridge.controlPayload(
-        _arrangement,
-        _mode,
-        _cursor,
-      );
-      final enriched = '{"mode":"${_mode.toString().toLowerCase()}",'$payload}';
-      ChoshiExpressInput.applyLocalSettings(_settings);
-    });
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Arrangement saved')),
-    );
-  }
-}
-
-class _DisplayData {
-  final DisplayNode display;
-  _DisplayData(this.display);
-
-  bool contains(Offset pos) {
-    // Simplified hit testing
-    return true;
   }
 }
 
 class _ArrangementPainter extends CustomPainter {
-  final DisplayArrangement _arrangement;
-  final Map<int, _DisplayData> _displayData;
-  final CursorPosition _cursor;
-  final Size size;
+  _ArrangementPainter({
+    required this.arrangement,
+    required this.cursor,
+    required this.surface,
+    required this.border,
+    required this.textPrimary,
+    required this.textSecondary,
+    required this.accent,
+  });
 
-  _ArrangementPainter(
-    this._arrangement,
-    this._displayData,
-    this._cursor,
-    this.size,
-  );
+  final DisplayArrangement arrangement;
+  final CursorPosition cursor;
+  final Color surface;
+  final Color border;
+  final Color textPrimary;
+  final Color textSecondary;
+  final Color accent;
 
   @override
-  void paint(Canvas canvas, Size canvasSize) {
-    size = canvasSize;
-    final paint = Paint()
-      ..color = Colors.deepPurple.shade100
+  void paint(Canvas canvas, Size size) {
+    final scaleX = size.width / math.max(1, arrangement.canvasWidth);
+    final scaleY = size.height / math.max(1, arrangement.canvasHeight);
+    final fill = Paint()
+      ..color = surface
       ..style = PaintingStyle.fill;
+    final stroke = Paint()
+      ..color = border
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
 
-    for (var d in _arrangement.displays) {
-      final rect = _displayRect(d);
-      canvas.drawRRect(
-        RRect.fromLTRBR(rect.dx, rect.dy, rect.right, rect.bottom, const Radius.circular(8)),
-        paint,
+    for (final display in arrangement.displays) {
+      final rect = Rect.fromLTWH(
+        display.pos.$1 * scaleX,
+        display.pos.$2 * scaleY,
+        display.size.$1 * scaleX,
+        display.size.$2 * scaleY,
       );
-      // Draw display name
-      final textPainter = TextPainter(
-        text: TextSpan(text: d.name, style: const TextStyle(color: Colors.deepPurple)),
-        textDirection: TextDirection.ltr,
-      );
-      textPainter.layout(minWidth: 0, maxWidth: double.infinity);
-      textPainter.paint(
+      final rounded = RRect.fromRectAndRadius(rect, const Radius.circular(8));
+      canvas.drawRRect(rounded, fill);
+      canvas.drawRRect(rounded, stroke);
+      _label(
         canvas,
-        Offset(rect.dx + 8, rect.dy + 8),
+        display.name,
+        Offset(rect.left + 10, rect.top + 8),
+        textPrimary,
+        13,
+      );
+      _label(
+        canvas,
+        '${display.size.$1} x ${display.size.$2}',
+        Offset(rect.left + 10, rect.top + 28),
+        textSecondary,
+        11,
       );
     }
 
-    // Draw cursor position as a crosshair
-    final cursorOffset = _cursorOffset(_cursor);
-    final cursorPaint = Paint()..color = Colors.orange..strokeWidth = 2;
+    final cursorOffset = Offset(cursor.x * scaleX, cursor.y * scaleY);
+    final crosshair = Paint()
+      ..color = accent
+      ..strokeWidth = 1.5;
     canvas.drawLine(
-      Offset(cursorOffset.dx - 10, cursorOffset.dy),
-      Offset(cursorOffset.dx + 10, cursorOffset.dy),
-      cursorPaint,
+      Offset(cursorOffset.dx - 12, cursorOffset.dy),
+      Offset(cursorOffset.dx + 12, cursorOffset.dy),
+      crosshair,
     );
     canvas.drawLine(
-      Offset(cursorOffset.dx, cursorOffset.dy - 10),
-      Offset(cursorOffset.dx, cursorOffset.dy + 10),
-      cursorPaint,
+      Offset(cursorOffset.dx, cursorOffset.dy - 12),
+      Offset(cursorOffset.dx, cursorOffset.dy + 12),
+      crosshair,
     );
-
-    // Draw edge crossing highlights
   }
 
-  Offset _cursorOffset(CursorPosition pos) {
-    final scaleX = size.width / _arrangement.canvas_width.max(1);
-    final scaleY = size.height / _arrangement.canvas_height.max(1);
-    return Offset(pos.x * scaleX, pos.y * scaleY);
-  }
-
-  Rect _displayRect(DisplayNode d) {
-    final scaleX = size.width / _arrangement.canvas_width.max(1);
-    final scaleY = size.height / _arrangement.canvas_height.max(1);
-    final x = d.pos.0 * scaleX;
-    final y = d.pos.1 * scaleY;
-    final w = d.size.0 * scaleX;
-    final h = d.size.1 * scaleY;
-    return Rect.fromLTWH(x, y, w, h);
-  }
-
-  @override
-  bool shouldRepaint(_ArrangementPainter old) => old._arrangement != _arrangement || old._cursor != _cursor;
-}
-
-class _ModeBar extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      color: Colors.black87,
-      child: Row(
-        children: const [
-          Padding(
-            padding: EdgeInsets.all(8.0),
-            child: Text(
-              'Local',
-              style: TextStyle(color: Colors.white70, fontSize: 12),
-            ),
-          ),
-          Padding(
-            padding: EdgeInsets.all(8.0),
-            child: Text(
-              'Remote',
-              style: TextStyle(color: Colors.white70, fontSize: 12),
-            ),
-          ),
-          Padding(
-            padding: EdgeInsets.all(8.0),
-            child: Text(
-              'Hybrid',
-              style: TextStyle(color: Colors.white70, fontSize: 12),
-            ),
-          ),
-        ],
+  void _label(
+    Canvas canvas,
+    String text,
+    Offset offset,
+    Color color,
+    double fontSize,
+  ) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: TextStyle(color: color, fontSize: fontSize),
       ),
-    );
+      textDirection: TextDirection.ltr,
+    )..layout();
+    painter.paint(canvas, offset);
   }
-}
 
-/// Helper extension for Map
-extension FirstOrNull on Map? {
-  K? firstOrNull<K, V>() {
-    if (this == null || this!.isEmpty) return null;
-    return this!.keys.first;
-  }
+  @override
+  bool shouldRepaint(_ArrangementPainter oldDelegate) =>
+      oldDelegate.arrangement != arrangement ||
+      oldDelegate.cursor != cursor ||
+      oldDelegate.surface != surface;
 }

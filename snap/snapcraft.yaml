@@ -1,0 +1,29 @@
+name: chosidesk
+base: core24
+version: '0.2.0'
+summary: Wired and wireless second screen for Windows and Android
+description: |
+  ChoshiDesk (澄視デスク) turns an Android tablet into a scratch-free second
+  display for a Windows host over USB or Wi-Fi. The wired link runs two
+  `adb forward` lanes: `tcp:7001` for video and audio, and `tcp:7002` with
+  `TCP_NODELAY` for pen, touch, keyboard and mouse input. The encrypted
+  remote desktop, file transfer, TCP tunneling and OIDC that ChoshiDesk
+  inherits from RustDesk are unchanged.
+grade: stable
+confinement: classic
+license: AGPL-3.0
+contact: https://github.com/chosidesk/chosidesk
+
+apps:
+  chosidesk:
+    command: rustdesk
+    desktop: meta/gui/chosidesk.desktop
+
+parts:
+  chosidesk:
+    plugin: dump
+    source: snap-stage
+    stage:
+      - rustdesk
+      - lib
+      - data

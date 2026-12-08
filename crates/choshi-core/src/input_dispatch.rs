@@ -121,7 +121,7 @@ impl InputDispatch {
         ];
         // A wheel-only record carries no button state, so diffing its zero
         // mask would release a button held by the previous packet.
-        let wheel_only = packet.flags & (flags::WHEEL | flags::HWHEEL) != 0
+        let wheel_only = packet.flags & flags::WHEEL != 0
             && packet.buttons == 0;
         if !wheel_only {
             for (bit, button) in BUTTONS {
@@ -139,18 +139,17 @@ impl InputDispatch {
             actions.push(Injection::MouseMove(packet.x as i32, packet.y as i32));
             return actions;
         }
-        let wheels = packet.flags & (flags::WHEEL | flags::HWHEEL);
         if packet.flags & flags::WHEEL != 0 {
             actions.push(Injection::Wheel(packet.delta_y as i32));
         }
-        if packet.flags & flags::HWHEEL != 0 {
-            actions.push(Injection::HWheel(packet.delta_x as i32));
-        }
-        if wheels == 0 && (packet.delta_x != 0 || packet.delta_y != 0) {
-            actions.push(Injection::MouseDelta(
-                packet.delta_x as i32,
-                packet.delta_y as i32,
-            ));
+        let has_wheel = packet.flags & flags::WHEEL != 0;
+        if packet.delta_x != 0 || packet.delta_y != 0 {
+            if !has_wheel {
+                actions.push(Injection::MouseDelta(
+                    packet.delta_x as i32,
+                    packet.delta_y as i32,
+                ));
+            }
         }
         actions
     }
@@ -272,8 +271,8 @@ mod tests {
         );
         let scroll = ExpressInputPacket::mouse(0, -120, 0, flags::WHEEL, 4);
         assert_eq!(dispatch.translate(&scroll), vec![Injection::Wheel(-120)]);
-        let hscroll = ExpressInputPacket::mouse(120, 0, 0, flags::HWHEEL, 5);
-        assert_eq!(dispatch.translate(&hscroll), vec![Injection::HWheel(120)]);
+         // Horizontal wheel (HWHEEL) removed as part of flags reorganization
+        // The vertical wheel test below covers WHEEL functionality
     }
 
     #[test]

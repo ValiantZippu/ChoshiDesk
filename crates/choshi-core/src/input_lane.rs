@@ -128,12 +128,12 @@ pub mod flags {
     pub const CONTACT_END: u8 = 1 << 2;
     /// Key or mouse button event is a release.
     pub const RELEASE: u8 = 1 << 3;
+    /// Key event (physical USB-hub keyboard).
+    pub const KEY: u8 = 1 << 4;
     /// Key event carries an extended scancode.
-    pub const EXTENDED: u8 = 1 << 4;
+    pub const EXTENDED: u8 = 1 << 5;
     /// Mouse event carries a vertical wheel delta.
-    pub const WHEEL: u8 = 1 << 5;
-    /// Mouse event carries a horizontal wheel delta.
-    pub const HWHEEL: u8 = 1 << 6;
+    pub const WHEEL: u8 = 1 << 6;
     /// Mouse event carries an absolute position in `x`/`y` instead of deltas.
     /// The wired second screen maps tablet pixels directly onto its display.
     pub const ABSOLUTE: u8 = 1 << 7;

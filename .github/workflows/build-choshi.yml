@@ -410,17 +410,24 @@ jobs:
           if-no-files-found: error
           path: ChoshiDesk-Legacy-armeabi-v7a.apk
 
-  windows-x86:
-    name: Windows x86 (32-bit) release
+  windows-x64:
+    name: Windows x64 release
     runs-on: windows-2022
     needs: [bridge]
     env:
-      VCPKG_DEFAULT_HOST_TRIPLET: i686-windows-static
+      VCPKG_DEFAULT_HOST_TRIPLET: x64-windows-static
     steps:
       - name: Checkout source code
         uses: actions/checkout@v4
         with:
           submodules: recursive
+
+      - name: Export GitHub Actions cache environment variables
+        uses: actions/github-script@d7906e4ad0b1822421a7e6a35d5ca353c962f410 # v6
+        with:
+          script: |
+            core.exportVariable('ACTIONS_CACHE_URL', process.env.ACTIONS_CACHE_URL || '');
+            core.exportVariable('ACTIONS_RUNTIME_TOKEN', process.env.ACTIONS_RUNTIME_TOKEN || '');
 
       - name: Restore bridge files
         uses: actions/download-artifact@v4
@@ -432,7 +439,7 @@ jobs:
         uses: KyleMayes/install-llvm-action@v2.0.9
         with:
           version: ${{ env.LLVM_VERSION }}
-          arch: x86
+          arch: x64
 
       - name: Install flutter
         uses: subosito/flutter-action@v2
@@ -446,13 +453,10 @@ jobs:
         run: |
           flutter doctor -v
           flutter precache --windows
-          Invoke-WebRequest -Uri https://github.com/rustdesk/engine/releases/download/main/windows-x86-release.zip -OutFile windows-x86-release.zip
-          if ((Get-FileHash windows-x86-release.zip -Algorithm SHA256).Hash -ne 'a1b2c3d4e5f60718293a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e') { throw 'windows-x86-release.zip: SHA-256 mismatch' }
-          Expand-Archive -Path windows-x86-release.zip -DestinationPath windows-x86-release-engine
-          $flutterRoot = Split-Path (Split-Path (Get-Command flutter).Source)
-          $engineDir = Join-Path $flutterRoot 'bin\cache\artifacts\engine\windows-x86-release'
-          New-Item -ItemType Directory -Force $engineDir | Out-Null
-          Copy-Item -Force -Recurse windows-x86-release-engine\* $engineDir
+          Invoke-WebRequest -Uri https://github.com/rustdesk/engine/releases/download/main/windows-x64-release.zip -OutFile windows-x64-release.zip
+          if ((Get-FileHash windows-x64-release.zip -Algorithm SHA256).Hash -ne 'ec8cabf36ee4ff24c8d98de25b00e70781eb03876265aee84d0fe554a110036e') { throw 'windows-x64-release.zip: SHA-256 mismatch' }
+          Expand-Archive -Path windows-x64-release.zip -DestinationPath windows-x64-release-engine
+          Move-Item -Force windows-x64-release-engine\* C:/hostedtoolcache/windows/flutter/stable-${{ env.FLUTTER_VERSION }}-x64/bin/cache/artifacts/engine/windows-x64-release/
 
       - name: Patch flutter
         shell: bash
@@ -466,11 +470,71 @@ jobs:
         working-directory: flutter
         run: flutter pub get --enforce-lockfile
 
-      - name: Install Rust toolchain (32-bit)
+      - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9 # v1
         with:
           toolchain: ${{ env.RUST_VERSION }}
-          targets: i686-pc-windows-msvc
+          targets: x86_64-pc-windows-msvc
+
+      - name: Setup vcpkg
+        uses: lukka/run-vcpkg@v11
+        with:
+          vcpkgDirectory: C:\vcpkg
+          vcpkgGitCommitId: ${{ env.VCPKG_COMMIT_ID }}
+
+      - name: Install vcpkg dependencies
+        shell: bash
+        run: |
+          if ! $VCPKG_ROOT/vcpkg install --triplet x64-windows-static --x-install-root="$VCPKG_ROOT/installed"; then
+            find "${VCPKG_ROOT}/" -name "*.log" | while read -r log; do
+              echo "$log:"
+              cat "$log"
+            done
+            exit 1
+          fi
+
+      - name: Build windows release
+        shell: bash
+        run: |
+          python3 ./build.py --portable --flutter --skip-portable-pack --hwcodec --vram
+          test -f flutter/build/windows/x64/runner/Release/ChoshiDesk.exe || {
+            echo "::error::ChoshiDesk.exe was not produced"
+            find flutter/build/windows -maxdepth 4 -type d
+            exit 1
+          }
+
+      - name: Add the virtual display fallback driver
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri https://github.com/rustdesk-org/rdev/releases/download/usbmmidd_v2/usbmmidd_v2.zip -OutFile usbmmidd_v2.zip
+          if ((Get-FileHash usbmmidd_v2.zip -Algorithm SHA256).Hash -ne '629b51e9944762bae73948171c65d09a79595cf4c771a82ebc003fbba5b24f51') { throw 'usbmmidd_v2.zip: SHA-256 mismatch' }
+          Expand-Archive usbmmidd_v2.zip -DestinationPath .
+          Remove-Item -Path "usbmmidd_v2\deviceinstaller.exe", "usbmmidd_v2\usbmmidd.bat" -ErrorAction SilentlyContinue
+          Move-Item -Force .\usbmmidd_v2 flutter\build\windows\x64\runner\Release\usbmmidd_v2
+
+      - name: Package portable tree
+        shell: pwsh
+        run: |
+          Compress-Archive -Path flutter\build\windows\x64\runner\Release\* -DestinationPath ChoshiDesk-windows-x64-portable.zip -CompressionLevel Optimal
+          if (-not (Test-Path ChoshiDesk-windows-x64-portable.zip)) { throw 'ChoshiDesk-windows-x64-portable.zip was not produced' }
+
+      - name: Upload windows release tree
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChoshiDesk-windows-x64
+          if-no-files-found: error
+          path: ChoshiDesk-windows-x64-portable.zip
+
+  windows-x86:
+    name: Windows x86 (32-bit legacy Sciter UI)
+    runs-on: windows-2022
+    env:
+      VCPKG_DEFAULT_HOST_TRIPLET: x86-windows-static
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
 
       - name: Export GitHub Actions cache environment variables
         uses: actions/github-script@d7906e4ad0b1822421a7e6a35d5ca353c962f410 # v6
@@ -478,39 +542,62 @@ jobs:
           script: |
             core.exportVariable('ACTIONS_CACHE_URL', process.env.ACTIONS_CACHE_URL || '');
             core.exportVariable('ACTIONS_RUNTIME_TOKEN', process.env.ACTIONS_RUNTIME_TOKEN || '');
+
+      - name: Install LLVM and Clang (32-bit)
+        uses: rustdesk-org/install-llvm-action-32bit@6aa7d9ad3df84dff01cd4596dd0fc880a7f47fce
+        with:
+          version: ${{ env.LLVM_VERSION }}
+
+      - name: Install i686 Rust toolchain
+        shell: bash
+        run: |
+          rustup toolchain install nightly-2023-10-13-i686-pc-windows-msvc \
+            --target i686-pc-windows-msvc --component rustfmt \
+            --profile minimal --no-self-update --force-non-host
+          rustup default nightly-2023-10-13-i686-pc-windows-msvc --force-non-host
+
       - name: Setup vcpkg
         uses: lukka/run-vcpkg@v11
         with:
-          vcpkgDirectory: C:\\vcpkg
+          vcpkgDirectory: C:\vcpkg
           vcpkgGitCommitId: ${{ env.VCPKG_COMMIT_ID }}
 
       - name: Install vcpkg dependencies
+        shell: bash
         run: |
-          if ! $VCPKG_ROOT/vcpkg install --triplet i686-windows-static --x-install-root="$VCPKG_ROOT/installed"; then
+          if ! $VCPKG_ROOT/vcpkg install --triplet x86-windows-static --x-install-root="$VCPKG_ROOT/installed"; then
             find "${VCPKG_ROOT}/" -name "*.log" | while read -r log; do
               echo "$log:"
               cat "$log"
             done
             exit 1
           fi
-        shell: bash
 
-      - name: Build windows release (32-bit)
+      - name: Build 32-bit Sciter client
         shell: bash
         run: |
-         flutter build windows --release --target-platform windows-x86
-          test -f build\windows\x86\runner\Release\ChoshiDesk.exe || {
-            echo "::error::ChoshiDesk.exe was not produced"
-            find flutter/build/windows -maxdepth 4 -type d
-            exit 1
-          }
+          python3 res/inline-sciter.py
+          sed -i 's/branch = "dyn"/branch = "dyn_x86"/g' ./Cargo.toml
+          cargo update -p sciter-rs --precise 674e07d3066ca9a92ced3816203ab6b652629d1e
+          cargo build --locked --features inline,vram,hwcodec --release --bins
+          mkdir -p ./Release
+          mv ./target/release/rustdesk.exe ./Release/ChoshiDesk.exe
+          curl -LJ --fail --retry 3 -o ./Release/sciter.dll https://github.com/c-smile/sciter-sdk/raw/f33df075d9eb2f8d252cb88f1b2c8096e56197ed/bin.win/x32/sciter.dll
+          echo "285f3e6a051a7c61845cd7e4d2120781b6bdf411239f70a85c65b38a52d38f28  ./Release/sciter.dll" | sha256sum -c -
+          curl -LJ --fail --retry 3 -o ./usbmmidd_v2.zip https://github.com/rustdesk-org/rdev/releases/download/usbmmidd_v2/usbmmidd_v2.zip
+          echo "629b51e9944762bae73948171c65d09a79595cf4c771a82ebc003fbba5b24f51  usbmmidd_v2.zip" | sha256sum -c -
+          unzip -q usbmmidd_v2.zip
+          rm -rf ./usbmmidd_v2/deviceinstaller.exe ./usbmmidd_v2/usbmmidd.bat
+          mv ./usbmmidd_v2 ./Release || true
+          test -f ./Release/ChoshiDesk.exe || { echo "::error::ChoshiDesk.exe was not produced"; exit 1; }
 
-      - name: Package portable tree (32-bit)
+      - name: Package 32-bit portable tree
         shell: pwsh
         run: |
-          Compress-Archive -Path build\windows\x86\runner\Release/* -DestinationPath ChoshiDesk-windows-x86-portable.zip -CompressionLevel Optimal
+          Compress-Archive -Path Release\* -DestinationPath ChoshiDesk-windows-x86-portable.zip -CompressionLevel Optimal
+          if (-not (Test-Path ChoshiDesk-windows-x86-portable.zip)) { throw 'ChoshiDesk-windows-x86-portable.zip was not produced' }
 
-      - name: Upload windows release tree (32-bit)
+      - name: Upload 32-bit release tree
         uses: actions/upload-artifact@v4
         with:
           name: ChoshiDesk-windows-x86
@@ -649,9 +736,308 @@ jobs:
           if-no-files-found: error
           path: ChoshiDesk-android-x64.apk
 
+  linux-x64:
+    name: Linux x64 (.deb, .rpm, Arch, AppImage)
+    runs-on: ubuntu-22.04
+    needs: [bridge]
+    steps:
+      - name: Export GitHub Actions cache environment variables
+        uses: actions/github-script@d7906e4ad0b1822421a7e6a35d5ca353c962f410 # v6
+        with:
+          script: |
+            core.exportVariable('ACTIONS_CACHE_URL', process.env.ACTIONS_CACHE_URL || '');
+            core.exportVariable('ACTIONS_RUNTIME_TOKEN', process.env.ACTIONS_RUNTIME_TOKEN || '');
+
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: false
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: false
+          docker-images: false
+          swap-storage: false
+
+      - name: Checkout source code
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            clang \
+            cmake \
+            curl \
+            gcc \
+            g++ \
+            git \
+            libayatana-appindicator3-dev \
+            libasound2-dev \
+            libclang-dev \
+            libdrm-dev \
+            libegl1-mesa-dev \
+            libgles2-mesa-dev \
+            libgstreamer1.0-dev \
+            libgstreamer-plugins-base1.0-dev \
+            libgtk-3-dev \
+            libpulse-dev \
+            libseccomp-dev \
+            libcap-dev \
+            libssl-dev \
+            libunwind-dev \
+            libva-dev \
+            libxcb-randr0-dev \
+            libxcb-shape0-dev \
+            libxcb-xfixes0-dev \
+            libxdo-dev \
+            libxfixes-dev \
+            llvm-dev \
+            meson \
+            nasm \
+            ninja-build \
+            pkg-config \
+            python3 \
+            rpm \
+            unzip \
+            wget \
+            xz-utils
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9 # v1
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+          components: rustfmt
+
+      - name: Install flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: "stable"
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Patch flutter
+        run: |
+          cd $(dirname $(dirname $(which flutter)))
+          git checkout -- packages/flutter/lib/src/material/dropdown_menu.dart
+          git apply ${{ github.workspace }}/.github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff
+
+      - name: Get Flutter packages (lockfile enforced)
+        working-directory: flutter
+        run: flutter pub get --enforce-lockfile
+
+      - name: Restore bridge files
+        uses: actions/download-artifact@v4
+        with:
+          name: choshi-bridge
+          path: ./
+
+      - name: Setup vcpkg
+        uses: lukka/run-vcpkg@v11
+        with:
+          vcpkgDirectory: /opt/artifacts/vcpkg
+          vcpkgGitCommitId: ${{ env.VCPKG_COMMIT_ID }}
+
+      - name: Install vcpkg dependencies
+        shell: bash
+        run: |
+          if ! $VCPKG_ROOT/vcpkg install --triplet x64-linux --x-install-root="$VCPKG_ROOT/installed"; then
+            find "${VCPKG_ROOT}/" -name "*.log" | while read -r log; do
+              echo "$log:"
+              cat "$log"
+            done
+            exit 1
+          fi
+
+      - name: Build Linux bundle and .deb
+        run: python3 build.py --flutter --hwcodec
+
+      - name: Collect .deb
+        run: |
+          ls -l rustdesk-*.deb
+          cp rustdesk-*.deb ChoshiDesk-amd64.deb
+
+      - name: Upload .deb
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChoshiDesk-amd64-deb
+          if-no-files-found: error
+          path: ChoshiDesk-amd64.deb
+
+      - name: Package Linux release bundle
+        run: |
+          tar -czf ChoshiDesk-linux-x64-bundle.tar.gz -C flutter/build/linux/x64/release bundle
+          ls -l ChoshiDesk-linux-x64-bundle.tar.gz
+
+      - name: Build .rpm in Fedora container
+        shell: bash
+        run: |
+          mkdir -p pkgout
+          chmod 777 pkgout
+          docker run --rm \
+            -v "$PWD:/src" \
+            -v "$PWD/pkgout:/out" \
+            -w /src \
+            fedora:latest \
+            bash -lc '
+              set -e
+              dnf install -y rpm-build tar gzip findutils coreutils
+              export HBB=/src
+              mkdir -p /tmp/rpmbuild/{BUILD,BUILDROOT,RPMS,SOURCES,SPECS,SRPMS}
+              rpmbuild -bb --define "_topdir /tmp/rpmbuild" res/rpm-flutter.spec
+              cp /tmp/rpmbuild/RPMS/x86_64/*.rpm /out/
+            '
+          cp pkgout/*.rpm ChoshiDesk-x86_64.rpm
+          ls -l ChoshiDesk-x86_64.rpm
+
+      - name: Upload .rpm
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChoshiDesk-x86_64-rpm
+          if-no-files-found: error
+          path: ChoshiDesk-x86_64.rpm
+
+      - name: Build Arch package in Arch container
+        shell: bash
+        run: |
+          mkdir -p pkgout
+          chmod 777 pkgout
+          docker run --rm \
+            -v "$PWD:/src:ro" \
+            -v "$PWD/pkgout:/out" \
+            -w /tmp \
+            archlinux:latest \
+            bash -lc '
+              set -e
+              pacman -Syu --noconfirm --needed base-devel
+              useradd -m builder
+              mkdir -p /w && cp -a /src/. /w/ && chown -R builder /w
+              su builder -c "cd /w/res && HBB=/w FLUTTER=1 makepkg -f -d --noconfirm"
+              cp /w/res/*.pkg.tar.zst /out/
+            '
+          cp pkgout/*.pkg.tar.zst ChoshiDesk-x86_64.pkg.tar.zst
+          ls -l ChoshiDesk-x86_64.pkg.tar.zst
+
+      - name: Upload Arch package
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChoshiDesk-x86_64-arch
+          if-no-files-found: error
+          path: ChoshiDesk-x86_64.pkg.tar.zst
+
+      - name: Build AppImage
+        shell: bash
+        run: |
+          set -e
+          wget -q -O appimagetool "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
+          chmod +x appimagetool
+          rm -rf AppDir
+          mkdir -p AppDir/usr
+          cp -a flutter/build/linux/x64/release/bundle/. AppDir/usr/
+          cp res/rustdesk.desktop AppDir/rustdesk.desktop
+          cp res/128x128@2x.png AppDir/rustdesk.png
+          cp res/128x128@2x.png AppDir/.DirIcon
+          mkdir -p AppDir/usr/bin
+          ln -sf ../rustdesk AppDir/usr/bin/rustdesk
+          cat > AppDir/AppRun <<'EOF'
+          #!/bin/sh
+          HERE="$(dirname "$(readlink -f "$0")")"
+          exec "$HERE/usr/rustdesk" "$@"
+          EOF
+          chmod +x AppDir/AppRun
+          ARCH=x86_64 ./appimagetool --appimage-extract-and-run AppDir ChoshiDesk-x86_64.AppImage
+          ls -l ChoshiDesk-x86_64.AppImage
+
+      - name: Upload AppImage
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChoshiDesk-x86_64-appimage
+          if-no-files-found: error
+          path: ChoshiDesk-x86_64.AppImage
+
+      - name: Upload Linux bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChoshiDesk-linux-x64-bundle
+          if-no-files-found: error
+          path: ChoshiDesk-linux-x64-bundle.tar.gz
+
+  linux-snap:
+    name: Linux Snap
+    runs-on: ubuntu-24.04
+    needs: [linux-x64]
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Download the Linux bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: ChoshiDesk-linux-x64-bundle
+
+      - name: Stage the bundle for snapcraft
+        run: |
+          mkdir -p snap-stage
+          tar -xzf ChoshiDesk-linux-x64-bundle.tar.gz -C snap-stage --strip-components=1
+          test -x snap-stage/rustdesk || { echo "::error::snap-stage/rustdesk is missing"; exit 1; }
+
+      - name: Build the snap
+        id: build
+        uses: snapcore/action-build@v1
+        with:
+          path: .
+
+      - name: Upload the snap
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChoshiDesk-x86_64-snap
+          if-no-files-found: error
+          path: ${{ steps.build.outputs.snap }}
+
+  linux-flatpak:
+    name: Linux Flatpak
+    runs-on: ubuntu-latest
+    needs: [linux-x64]
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Download the .deb
+        uses: actions/download-artifact@v4
+        with:
+          name: ChoshiDesk-amd64-deb
+          path: flatpak
+
+      - name: Rename the .deb for the manifest
+        run: |
+          mv flatpak/ChoshiDesk-amd64.deb flatpak/rustdesk.deb
+          ls -l flatpak/rustdesk.deb
+
+      - name: Build the flatpak
+        uses: flatpak/flatpak-github-actions/flatpak-builder@v6
+        with:
+          manifest-path: flatpak/rustdesk.json
+          bundle: ChoshiDesk-x86_64.flatpak
+          upload-artifact: true
+          artifact-name: ChoshiDesk-x86_64-flatpak
+
   release:
     name: Publish GitHub Release
-    needs: [bridge, android-arm64, android-armv7, android-x64, windows-x64, windows-x86]
+    needs:
+      [
+        engine-tests,
+        bridge,
+        android-arm64,
+        android-armv7,
+        android-x64,
+        windows-x64,
+        windows-x86,
+        linux-x64,
+        linux-snap,
+        linux-flatpak,
+      ]
     if: startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.create_release)
     runs-on: ubuntu-latest
     permissions:
@@ -674,28 +1060,45 @@ jobs:
         with:
           path: release-assets
 
+      - name: Generate SHA256SUMS
+        run: |
+          cd release-assets
+          find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+          cat SHA256SUMS
+
       - name: Publish the release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.tag.outputs.tag }}
           name: ChoshiDesk ${{ steps.tag.outputs.tag }}
-          fail_on_unmatched_files: false
+          fail_on_unmatched_files: true
           body: |
-            ChoshiDesk (澄視デスク) — wired and wireless second screen for Windows + Android.
+            ChoshiDesk (澄視デスク) — wired and wireless second screen for Windows + Android,
+            with native Linux packages for the desktop host.
 
             **Downloads**
 
             | Platform | File |
             |---|---|
             | Windows x64 | `ChoshiDesk-windows-x64-portable.zip` — unzip and run `ChoshiDesk.exe` in place |
-            | Windows x86 (32-bit) | `ChoshiDesk-windows-x86-portable.zip` — unzip and run `ChoshiDesk.exe` in place |
+            | Windows x86 (32-bit, legacy Sciter UI) | `ChoshiDesk-windows-x86-portable.zip` — unzip and run `ChoshiDesk.exe` in place |
             | Android arm64-v8a (Modern) | `ChoshiDesk-android-arm64.apk` — `adb install` on the tablet |
             | Android armeabi-v7a (Legacy) | `ChoshiDesk-Legacy-armeabi-v7a.apk` — 32-bit ARM devices |
             | Android x86_64 (Emulator) | `ChoshiDesk-android-x64.apk` — emulators and Chromebooks |
+            | Debian / Ubuntu | `ChoshiDesk-amd64.deb` — `sudo apt install ./ChoshiDesk-amd64.deb` |
+            | Fedora / RHEL | `ChoshiDesk-x86_64.rpm` — `sudo dnf install ./ChoshiDesk-x86_64.rpm` |
+            | Arch Linux | `ChoshiDesk-x86_64.pkg.tar.zst` — `sudo pacman -U ./ChoshiDesk-x86_64.pkg.tar.zst` |
+            | AppImage | `ChoshiDesk-x86_64.AppImage` — `chmod +x` and run |
+            | Snap | `chosidesk_*.snap` — `sudo snap install --dangerous --classic ./chosidesk_*.snap` |
+            | Flatpak | `ChoshiDesk-x86_64.flatpak` — `flatpak install --user ./ChoshiDesk-x86_64.flatpak` |
+            | Linux bundle | `ChoshiDesk-linux-x64-bundle.tar.gz` — portable tree for other distributions |
 
-            Linux packaging is not part of this release: the Linux runner still carries the
-            upstream binary name and its bespoke packaging jobs produced no installable
-            artifacts. Linux desktop packages return in v0.3.0 (see `ROADMAP.md`).
+            `SHA256SUMS` lists every asset in this release.
+
+            The 32-bit Windows build keeps the legacy Sciter UI: Flutter ships no 32-bit
+            Windows engine, so the Flutter second-screen shell is x64-only. The 32-bit
+            package is the encrypted remote desktop, file transfer, TCP tunneling and
+            OIDC client for older machines.
 
             **What is in this build**
 
@@ -723,4 +1126,12 @@ jobs:
             release-assets/ChoshiDesk-android-arm64/ChoshiDesk-android-arm64.apk
             release-assets/ChoshiDesk-Legacy-armeabi-v7a/ChoshiDesk-Legacy-armeabi-v7a.apk
             release-assets/ChoshiDesk-android-x64/ChoshiDesk-android-x64.apk
+            release-assets/ChoshiDesk-amd64-deb/ChoshiDesk-amd64.deb
+            release-assets/ChoshiDesk-x86_64-rpm/ChoshiDesk-x86_64.rpm
+            release-assets/ChoshiDesk-x86_64-arch/ChoshiDesk-x86_64.pkg.tar.zst
+            release-assets/ChoshiDesk-x86_64-appimage/ChoshiDesk-x86_64.AppImage
+            release-assets/ChoshiDesk-x86_64-snap/*.snap
+            release-assets/ChoshiDesk-x86_64-flatpak/ChoshiDesk-x86_64.flatpak
+            release-assets/ChoshiDesk-linux-x64-bundle/ChoshiDesk-linux-x64-bundle.tar.gz
             release-assets/choshi-generated-bridge/choshi-generated-bridge.zip
+            release-assets/SHA256SUMS

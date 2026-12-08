@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=ChoshiDesk
+Comment=Wired and wireless second screen for Windows and Android
+Exec=chosidesk %U
+Icon=${SNAP}/meta/gui/chosidesk.png
+Terminal=false
+Type=Application
+Categories=Network;RemoteAccess;
+Keywords=remote;desktop;tablet;display;
+StartupWMClass=chosidesk

@@ -4,7 +4,7 @@ import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/desktop/pages/arrangement_canvas_page.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_home_page.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_setting_page.dart';
-import 'package:flutter_hbb/common/widgets/tabbar_widget.dart';
+import 'package:flutter_hbb/desktop/widgets/tabbar_widget.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:flutter_hbb/models/state_model.dart';
 import 'package:get/get.dart';
@@ -55,8 +55,8 @@ class _DesktopTabPageState extends State<DesktopTabPage> {
     tabController.add(TabInfo(
         key: kTabLabelKvmPage,
         label: kTabLabelKvmPage,
-        selectedIcon: Icons.kvm_sharp,
-        unselectedIcon: Icons.kvm_outlined,
+        selectedIcon: Icons.desktop_windows_sharp,
+        unselectedIcon: Icons.desktop_windows_outlined,
         closable: false,
         page: ArrangementCanvas(
           key: const ValueKey(kTabLabelKvmPage),

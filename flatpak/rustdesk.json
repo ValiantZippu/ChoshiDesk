@@ -8,7 +8,6 @@
   "rename-desktop-file": "rustdesk.desktop",
   "rename-icon": "rustdesk",
   "modules": [
-    "shared-modules/libappindicator/libappindicator-gtk3-12.10.json",
     {
       "name": "xdotool",
       "no-autogen": true,
@@ -25,8 +24,10 @@
       "name": "rustdesk",
       "buildsystem": "simple",
       "build-commands": [
-        "bsdtar -Oxf rustdesk.deb data.tar.xz | bsdtar -xf -",
+        "bsdtar -xf rustdesk.deb",
+        "bsdtar -xf data.tar.*",
         "cp -r usr/* /app/",
+        "install -Dm644 com.rustdesk.RustDesk.metainfo.xml /app/share/metainfo/com.rustdesk.RustDesk.metainfo.xml",
         "mkdir -p /app/bin && ln -s /app/share/rustdesk/rustdesk /app/bin/rustdesk"
       ],
       "sources": [
