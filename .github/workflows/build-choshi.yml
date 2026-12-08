@@ -514,11 +514,14 @@ jobs:
           Remove-Item -Path "usbmmidd_v2\deviceinstaller.exe", "usbmmidd_v2\usbmmidd.bat" -ErrorAction SilentlyContinue
           Move-Item -Force .\usbmmidd_v2 flutter\build\windows\x64\runner\Release\usbmmidd_v2
 
-      - name: Package portable tree
+      - name: Package Portable ZIP and EXE (x64)
         shell: pwsh
         run: |
-          Compress-Archive -Path flutter\build\windows\x64\runner\Release\* -DestinationPath ChoshiDesk-windows-x64-portable.zip -CompressionLevel Optimal
-          if (-not (Test-Path ChoshiDesk-windows-x64-portable.zip)) { throw 'ChoshiDesk-windows-x64-portable.zip was not produced' }
+          Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath ChoshiDesk-windows-x64-portable.zip
+          cd build\windows\x64\runner\Release\\
+          7z a -mx=9 ..\\..\\..\\..\\ChoshiDesk-windows-x64-portable.7z *
+          cd ${{ github.workspace }}
+          cmd /c copy /b "C:\Program Files\7-Zip\7z.sfx" + ChoshiDesk-windows-x64-portable.7z ChoshiDesk-windows-x64-portable.exe
 
       - name: Upload windows release tree
         uses: actions/upload-artifact@v4
@@ -593,7 +596,7 @@ jobs:
           mv ./usbmmidd_v2 ./Release || true
           test -f ./Release/ChoshiDesk.exe || { echo "::error::ChoshiDesk.exe was not produced"; exit 1; }
 
-      - name: Package 32-bit portable tree
+      - name: Package 32-bit Portable ZIP and EXE (x86)
         shell: pwsh
         run: |
           Compress-Archive -Path Release\* -DestinationPath ChoshiDesk-windows-x86-portable.zip -CompressionLevel Optimal
@@ -874,6 +877,15 @@ jobs:
           ls -l ChoshiDesk-linux-x64-bundle.tar.gz
 
       - name: Upload Linux bundle
+
+      - name: Package Tarball
+        run: tar -czvf ChoshiDesk-linux-x64.tar.gz -C flutter/build/linux/x64/release/bundle .
+      - name: Upload Tarball
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChoshiDesk-linux-tarball
+          path: ChoshiDesk-linux-x64.tar.gz
+
         uses: actions/upload-artifact@v4
         with:
           name: ChoshiDesk-linux-x64-bundle
@@ -888,7 +900,7 @@ jobs:
     steps:
       - name: Install build dependencies
         run: |
-          dnf install -y git rpm-build tar gzip findutils coreutils
+          dnf install -y rpmdevtools git rpm-build tar gzip findutils coreutils
 
       - name: Checkout source code
         uses: actions/checkout@v4
@@ -932,6 +944,8 @@ jobs:
       - name: Install build dependencies
         run: |
           pacman -Syu --noconfirm --needed base-devel
+      - name: Install git
+        run: pacman -Syu --noconfirm git
 
       - name: Checkout source code
         uses: actions/checkout@v4
@@ -1076,9 +1090,26 @@ jobs:
       - name: Build the flatpak
         uses: flatpak/flatpak-github-actions/flatpak-builder@v6
         with:
-          manifest-path: flatpak/rustdesk.json
+          manifest-path: flatpak/com.choshidesk.ChoshiDesk.json
           bundle: ChoshiDesk-x86_64.flatpak
           upload-artifact: true
+
+      - name: Update manifest runtime
+        run: |
+          sed -i 's/org.freedesktop.Platform\/24.08/org.freedesktop.Platform\/23.08/g' flatpak/com.choshidesk.ChoshiDesk.json
+          cat flatpak/com.choshidesk.ChoshiDesk.json
+  source-code:
+    name: Source Code Zip
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create Source Zip
+        run: zip -r ChoshiDesk-source.zip . -x ".git*" "build/*" "target/*" "node_modules/*"
+      - name: Upload Source
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChoshiDesk-source
+          path: ChoshiDesk-source.zip
           artifact-name: ChoshiDesk-x86_64-flatpak
 
   release:
@@ -1098,6 +1129,7 @@ jobs:
         linux-appimage,
         linux-snap,
         linux-flatpak,
+        source-code,
       ]
     if: always() && (startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.create_release))
     runs-on: ubuntu-latest
@@ -1119,6 +1151,7 @@ jobs:
       - name: Download the build artifacts
         uses: actions/download-artifact@v4
         with:
+          merge-multiple: true
           path: release-assets
 
       - name: Generate SHA256SUMS
