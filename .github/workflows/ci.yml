@@ -44,9 +44,8 @@ jobs:
   #   steps:
   #   - name: Checkout source code
   #     uses: actions/checkout@f43a0e5ff2bd294095638e18286ca9a3d1956744 # v3
-  #     with:
-  #       submodules: recursive
-
+  #       with:
+  #         submodules: recursive
   #   - name: Install rust toolchain (v${{ env.MIN_SUPPORTED_RUST_VERSION }})
   #     uses: actions-rs/toolchain@16499b5e05bf2e26879000db0c1d13f7e13fa3af # v1
   #     with:
@@ -72,22 +71,21 @@ jobs:
       fail-fast: false
       matrix:
         job:
-          # - { target: aarch64-unknown-linux-gnu   , os: ubuntu-20.04, use-cross: true }
-          # - { target: arm-unknown-linux-gnueabihf , os: ubuntu-20.04, use-cross: true }
-          # - { target: arm-unknown-linux-musleabihf, os: ubuntu-20.04, use-cross: true }
-          # - { target: i686-pc-windows-msvc        , os: windows-2022                  }
-          # - { target: i686-unknown-linux-gnu      , os: ubuntu-20.04, use-cross: true }
-          # - { target: i686-unknown-linux-musl     , os: ubuntu-20.04, use-cross: true }
-          # - { target: x86_64-apple-darwin         , os: macos-10.15                   }
-          # - { target: x86_64-pc-windows-gnu       , os: windows-2022                  }
-          # - { target: x86_64-pc-windows-msvc      , os: windows-2022                  }
-          # - { target: aarch64-pc-windows-msvc     , os: windows-11-arm                }
+          - { target: aarch64-unknown-linux-gnu   , os: ubuntu-24.04, use-cross: true }
+          - { target: arm-unknown-linux-gnueabihf , os: ubuntu-24.04, use-cross: true }
+          - { target: arm-unknown-linux-musleabihf, os: ubuntu-24.04, use-cross: true }
+          - { target: i686-pc-windows-msvc        , os: windows-2022                  }
+          - { target: i686-unknown-linux-gnu      , os: ubuntu-24.04, use-cross: true }
+          - { target: i686-unknown-linux-musl     , os: ubuntu-24.04, use-cross: true }
+          - { target: x86_64-apple-darwin         , os: macos-10.15                   }
+          - { target: x86_64-pc-windows-gnu       , os: windows-2022                  }
+          - { target: x86_64-pc-windows-msvc      , os: windows-2022                  }
+          - { target: aarch64-pc-windows-msvc     , os: windows-11-arm                }
           - { target: x86_64-unknown-linux-gnu    , os: ubuntu-24.04                  }
-          # - { target: x86_64-unknown-linux-musl   , os: ubuntu-20.04, use-cross: true }
     steps:
     - name: Free Disk Space (Ubuntu)
       if: runner.os == 'Linux'
-      # jlumbroso/free-disk-space@v1.3.1 is used in .github\workflows\flutter-build.yml
+      # jlumbroso/free-disk-space@v1.3.1 is used in .github/workflows/flutter-build.yml
       # But pinning to a specific version to avoid unexpected issues is preferred.
       uses: jlumbroso/free-disk-space@54081f138730dfa15788a46383842cd2f914a1be # v1.3.1
       with:
@@ -142,6 +140,7 @@ jobs:
             ;;
           # arm-unknown-linux-*) sudo apt-get -y update ; sudo apt-get -y install gcc-arm-linux-gnueabihf ;;
           # aarch64-unknown-linux-gnu) sudo apt-get -y update ; sudo apt-get -y install gcc-aarch64-linux-gnu ;;
+
         esac
 
     - name: Setup vcpkg with Github Actions binary cache
@@ -197,24 +196,32 @@ jobs:
     #     EXE_suffix=""
     #     case ${{ matrix.job.target }} in
     #       *-pc-windows-*) EXE_suffix=".exe" ;;
+
     #     esac;
 
     #     # Figure out what strip tool to use if any
     #     STRIP="strip"
     #     case ${{ matrix.job.target }} in
     #       arm-unknown-linux-*) STRIP="arm-linux-gnueabihf-strip" ;;
+
+
     #       aarch64-unknown-linux-gnu) STRIP="aarch64-linux-gnu-strip" ;;
+
     #       *-pc-windows-msvc) STRIP="" ;;
+
     #     esac;
 
     #     # Setup paths
     #     BIN_DIR="${{ env.CICD_INTERMEDIATES_DIR }}/stripped-release-bin/"
+
+
     #     mkdir -p "${BIN_DIR}"
     #     BIN_NAME="${{ env.PROJECT_NAME }}${EXE_suffix}"
     #     BIN_PATH="${BIN_DIR}/${BIN_NAME}"
 
     #     # Copy the release build binary to the result location
     #     cp "target/${{ matrix.job.target }}/release/${BIN_NAME}" "${BIN_DIR}"
+
 
     #     # Also strip if possible
     #     if [ -n "${STRIP}" ]; then
@@ -259,4 +266,4 @@ jobs:
       run: |
         cargo test --locked --target=${{ matrix.job.target }} --lib --features drm,drm-wake
         cargo test --locked --target=${{ matrix.job.target }} -p scrap --features drm
-        cargo test --locked --target=${{ matrix.job.target }} -p clipboard --features unix-file-copy-paste
+        cargo test --locked --target=${{ matrix.job.target }} -p clipboard --features unix-file-copy-paste

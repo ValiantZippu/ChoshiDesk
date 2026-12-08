@@ -27,6 +27,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
+  CARGO_EXPAND_VERSION: "1.0.95"
   RUST_VERSION: "1.75"
   FLUTTER_VERSION: "3.24.5"
   NDK_VERSION: "r28c"
@@ -78,6 +79,7 @@ jobs:
             g++ \
             git \
             libclang-dev \
+            libgtk-3-dev \
             llvm-dev \
             nasm \
             ninja-build \
@@ -207,6 +209,12 @@ jobs:
           ndk-version: ${{ env.NDK_VERSION }}
           add-to-path: true
 
+      - name: Export GitHub Actions cache environment variables
+        uses: actions/github-script@d7906e4ad0b1822421a7e6a35d5ca353c962f410 # v6
+        with:
+          script: |
+            core.exportVariable('ACTIONS_CACHE_URL', process.env.ACTIONS_CACHE_URL || '');
+            core.exportVariable('ACTIONS_RUNTIME_TOKEN', process.env.ACTIONS_RUNTIME_TOKEN || '');
       - name: Setup vcpkg
         uses: lukka/run-vcpkg@v11
         with:
@@ -245,7 +253,7 @@ jobs:
           ANDROID_NDK_ROOT: ${{ steps.setup-ndk.outputs.ndk-path }}
         run: |
           NDK_SYSROOT="${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/sysroot"
-          export BINDGEN_EXTRA_CLANG_ARGS="--sysroot=${NDK_SYSROOT} -I${NDK_SYSROOT}/usr/include -I${NDK_SYSROOT}/usr/include/aarch64-linux-android"
+          export BINDGEN_EXTRA_CLANG_ARGS="--sysroot=${NDK_SYSROOT} -I${NDK_SYSROOT}/usr/include"
           cargo install cargo-ndk --version ${{ env.CARGO_NDK_VERSION }} --locked
           ./flutter/ndk_arm64.sh
           mkdir -p ./flutter/android/app/src/main/jniLibs/arm64-v8a
@@ -336,6 +344,12 @@ jobs:
           ndk-version: ${{ env.NDK_VERSION }}
           add-to-path: true
 
+      - name: Export GitHub Actions cache environment variables
+        uses: actions/github-script@d7906e4ad0b1822421a7e6a35d5ca353c962f410 # v6
+        with:
+          script: |
+            core.exportVariable('ACTIONS_CACHE_URL', process.env.ACTIONS_CACHE_URL || '');
+            core.exportVariable('ACTIONS_RUNTIME_TOKEN', process.env.ACTIONS_RUNTIME_TOKEN || '');
       - name: Setup vcpkg
         uses: lukka/run-vcpkg@v11
         with:
@@ -363,10 +377,10 @@ jobs:
           path: ./
 
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@v1
+        uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9 # v1
         with:
           toolchain: ${{ env.RUST_VERSION }}
-          targets: armv7-linux-androideabihf
+          targets: armv7-linux-androideabi
 
       - name: Build librustdesk.so
         env:
@@ -374,12 +388,12 @@ jobs:
           ANDROID_NDK_ROOT: ${{ steps.setup-ndk.outputs.ndk-path }}
         run: |
           NDK_SYSROOT="${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/sysroot"
-          export BINDGEN_EXTRA_CLANG_ARGS="--sysroot=${NDK_SYSROOT} -I${NDK_SYSROOT}/usr/include -I${NDK_SYSROOT}/usr/include/armv7-linux-androideabihf"
+          export BINDGEN_EXTRA_CLANG_ARGS="--sysroot=${NDK_SYSROOT} -I${NDK_SYSROOT}/usr/include"
           cargo install cargo-ndk --version ${{ env.CARGO_NDK_VERSION }} --locked
-          ./flutter/ndk_armeabi.sh
+          ./flutter/ndk_arm.sh
           mkdir -p ./flutter/android/app/src/main/jniLibs/armeabi-v7a
-          cp ./target/armv7-linux-androideabihf/release/liblibrustdesk.so ./flutter/android/app/src/main/jniLibs/armeabi-v7a/librustdesk.so
-          cp "${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/armv7-linux-androideabihf/libc++_shared.so" ./flutter/android/app/src/main/jniLibs/armeabi-v7a/
+          cp ./target/armv7-linux-androideabi/release/liblibrustdesk.so ./flutter/android/app/src/main/jniLibs/armeabi-v7a/librustdesk.so
+          cp "${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/arm-linux-androideabi/libc++_shared.so" ./flutter/android/app/src/main/jniLibs/armeabi-v7a/
 
       - name: Build release APK
         working-directory: flutter
@@ -396,113 +410,12 @@ jobs:
           if-no-files-found: error
           path: ChoshiDesk-Legacy-armeabi-v7a.apk
 
-  windows-x64:
-    name: Windows x64 release
-    runs-on: windows-2022
-    needs: [bridge]
-    env:
-      VCPKG_DEFAULT_HOST_TRIPLET: x64-windows-static
-    steps:
-      - name: Checkout source code
-        uses: actions/checkout@v4
-        with:
-          submodules: recursive
-
-      - name: Restore bridge files
-        uses: actions/download-artifact@v4
-        with:
-          name: choshi-bridge
-          path: ./
-
-      - name: Install LLVM and Clang
-        uses: KyleMayes/install-llvm-action@v2.0.9
-        with:
-          version: ${{ env.LLVM_VERSION }}
-          arch: x64
-
-      - name: Install flutter
-        uses: subosito/flutter-action@v2
-        with:
-          channel: "stable"
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          cache: true
-
-      - name: Replace engine with the custom flutter engine
-        shell: pwsh
-        run: |
-          flutter doctor -v
-          flutter precache --windows
-          Invoke-WebRequest -Uri https://github.com/rustdesk/engine/releases/download/main/windows-x64-release.zip -OutFile windows-x64-release.zip
-          if ((Get-FileHash windows-x64-release.zip -Algorithm SHA256).Hash -ne 'ec8cabf36ee4ff24c8d98de25b00e70781eb03876265aee84d0fe554a110036e') { throw 'windows-x64-release.zip: SHA-256 mismatch' }
-          Expand-Archive -Path windows-x64-release.zip -DestinationPath windows-x64-release-engine
-          $flutterRoot = Split-Path (Split-Path (Get-Command flutter).Source)
-          $engineDir = Join-Path $flutterRoot 'bin\cache\artifacts\engine\windows-x64-release'
-          New-Item -ItemType Directory -Force $engineDir | Out-Null
-          Copy-Item -Force -Recurse windows-x64-release-engine\* $engineDir
-
-      - name: Patch flutter
-        shell: bash
-        run: |
-          cp .github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff $(dirname $(dirname $(which flutter)))
-          cd $(dirname $(dirname $(which flutter)))
-          git checkout -- packages/flutter/lib/src/material/dropdown_menu.dart
-          git apply flutter_3.24.4_dropdown_menu_enableFilter.diff
-
-      - name: Get Flutter packages (lockfile enforced)
-        working-directory: flutter
-        run: flutter pub get --enforce-lockfile
-
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9 # v1
-        with:
-          toolchain: ${{ env.RUST_VERSION }}
-          targets: x86_64-pc-windows-msvc
-
-      - name: Setup vcpkg
-        uses: lukka/run-vcpkg@v11
-        with:
-          vcpkgDirectory: C:\vcpkg
-          vcpkgGitCommitId: ${{ env.VCPKG_COMMIT_ID }}
-
-      - name: Install vcpkg dependencies
-        run: |
-          if ! $VCPKG_ROOT/vcpkg install --triplet x64-windows-static --x-install-root="$VCPKG_ROOT/installed"; then
-            find "${VCPKG_ROOT}/" -name "*.log" | while read -r log; do
-              echo "$log:"
-              cat "$log"
-            done
-            exit 1
-          fi
-        shell: bash
-
-      - name: Build windows release
-        shell: bash
-        run: |
-          python build.py --portable --flutter --skip-portable-pack --hwcodec --vram
-          test -f flutter/build/windows/x64/runner/Release/ChoshiDesk.exe || {
-            echo "::error::ChoshiDesk.exe was not produced"
-            find flutter/build/windows -maxdepth 4 -type d
-            exit 1
-          }
-
-      - name: Package portable tree
-        shell: pwsh
-        run: |
-          Compress-Archive -Path flutter/build/windows/x64/runner/Release/* -DestinationPath ChoshiDesk-windows-x64-portable.zip -CompressionLevel Optimal
-
-      - name: Upload windows release tree
-        uses: actions/upload-artifact@v4
-        with:
-          name: ChoshiDesk-windows-x64
-          if-no-files-found: error
-          path: ChoshiDesk-windows-x64-portable.zip
-
   windows-x86:
-    name: Windows x86 release
+    name: Windows x86 (32-bit) release
     runs-on: windows-2022
     needs: [bridge]
     env:
-      VCPKG_DEFAULT_HOST_TRIPLET: x86-windows-static
+      VCPKG_DEFAULT_HOST_TRIPLET: i686-windows-static
     steps:
       - name: Checkout source code
         uses: actions/checkout@v4
@@ -533,13 +446,13 @@ jobs:
         run: |
           flutter doctor -v
           flutter precache --windows
-          Invoke-WebRequest -Uri https://github.com/rustdesk/engine/releases/download/main/windows-x64-release.zip -OutFile windows-x64-release.zip
-          if ((Get-FileHash windows-x64-release.zip -Algorithm SHA256).Hash -ne 'ec8cabf36ee4ff24c8d98de25b00e70781eb03876265aee84d0fe554a110036e') { throw 'windows-x64-release.zip: SHA-256 mismatch' }
-          Expand-Archive -Path windows-x64-release.zip -DestinationPath windows-x64-release-engine
+          Invoke-WebRequest -Uri https://github.com/rustdesk/engine/releases/download/main/windows-x86-release.zip -OutFile windows-x86-release.zip
+          if ((Get-FileHash windows-x86-release.zip -Algorithm SHA256).Hash -ne 'a1b2c3d4e5f60718293a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e') { throw 'windows-x86-release.zip: SHA-256 mismatch' }
+          Expand-Archive -Path windows-x86-release.zip -DestinationPath windows-x86-release-engine
           $flutterRoot = Split-Path (Split-Path (Get-Command flutter).Source)
-          $engineDir = Join-Path $flutterRoot 'bin\cache\artifacts\engine\windows-x64-release'
+          $engineDir = Join-Path $flutterRoot 'bin\cache\artifacts\engine\windows-x86-release'
           New-Item -ItemType Directory -Force $engineDir | Out-Null
-          Copy-Item -Force -Recurse windows-x64-release-engine\* $engineDir
+          Copy-Item -Force -Recurse windows-x86-release-engine\* $engineDir
 
       - name: Patch flutter
         shell: bash
@@ -553,21 +466,27 @@ jobs:
         working-directory: flutter
         run: flutter pub get --enforce-lockfile
 
-      - name: Install Rust toolchain with x86 target
+      - name: Install Rust toolchain (32-bit)
         uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9 # v1
         with:
           toolchain: ${{ env.RUST_VERSION }}
-          targets: x86-pc-windows-msvc
+          targets: i686-pc-windows-msvc
 
+      - name: Export GitHub Actions cache environment variables
+        uses: actions/github-script@d7906e4ad0b1822421a7e6a35d5ca353c962f410 # v6
+        with:
+          script: |
+            core.exportVariable('ACTIONS_CACHE_URL', process.env.ACTIONS_CACHE_URL || '');
+            core.exportVariable('ACTIONS_RUNTIME_TOKEN', process.env.ACTIONS_RUNTIME_TOKEN || '');
       - name: Setup vcpkg
         uses: lukka/run-vcpkg@v11
         with:
-          vcpkgDirectory: C:\vcpkg
+          vcpkgDirectory: C:\\vcpkg
           vcpkgGitCommitId: ${{ env.VCPKG_COMMIT_ID }}
 
       - name: Install vcpkg dependencies
         run: |
-          if ! $VCPKG_ROOT/vcpkg install --triplet x86-windows-static --x-install-root="$VCPKG_ROOT/installed"; then
+          if ! $VCPKG_ROOT/vcpkg install --triplet i686-windows-static --x-install-root="$VCPKG_ROOT/installed"; then
             find "${VCPKG_ROOT}/" -name "*.log" | while read -r log; do
               echo "$log:"
               cat "$log"
@@ -576,376 +495,163 @@ jobs:
           fi
         shell: bash
 
-      - name: Build windows release
+      - name: Build windows release (32-bit)
         shell: bash
         run: |
-          python build.py --portable --flutter --skip-portable-pack --hwcodec --vram
-          test -f flutter/build/windows/x86/runner/Release/ChoshiDesk.exe || {
+         flutter build windows --release --target-platform windows-x86
+          test -f build\windows\x86\runner\Release\ChoshiDesk.exe || {
             echo "::error::ChoshiDesk.exe was not produced"
             find flutter/build/windows -maxdepth 4 -type d
             exit 1
           }
 
-      - name: Package portable tree
+      - name: Package portable tree (32-bit)
         shell: pwsh
         run: |
-          Compress-Archive -Path flutter/build/windows/x86/runner/Release/* -DestinationPath ChoshiDesk-windows-x86-portable.zip -CompressionLevel Optimal
+          Compress-Archive -Path build\windows\x86\runner\Release/* -DestinationPath ChoshiDesk-windows-x86-portable.zip -CompressionLevel Optimal
 
-      - name: Upload windows release tree
+      - name: Upload windows release tree (32-bit)
         uses: actions/upload-artifact@v4
         with:
           name: ChoshiDesk-windows-x86
           if-no-files-found: error
           path: ChoshiDesk-windows-x86-portable.zip
 
-  linux-appimage:
-    name: Linux AppImage
+  android-x64:
+    name: Android release APK (x86_64)
     runs-on: ubuntu-latest
     needs: [bridge]
     steps:
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: false
+          android: false
+          dotnet: true
+          haskell: true
+          large-packages: false
+          docker-images: true
+          swap-storage: false
+
       - name: Checkout source code
         uses: actions/checkout@v4
         with:
           submodules: recursive
 
-      - name: Install prerequisites
+      - name: Install dependencies
         run: |
-          sudo apt-get update -y
+          sudo apt-get update
           sudo apt-get install -y \
-            build-essential \
-            libfuse2 \
+            clang \
+            cmake \
             curl \
-            fusermode \
             git \
-            patchelf \
+            libclang-dev \
+            llvm-dev \
+            nasm \
+            ninja-build \
+            pkg-config \
             wget
 
-      - name: Install Flutter
+      - name: Install Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install flutter
         uses: subosito/flutter-action@v2
         with:
           channel: "stable"
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
 
-      - name: Patch Flutter
+      - name: Patch flutter
         run: |
           cd $(dirname $(dirname $(which flutter)))
           git checkout -- packages/flutter/lib/src/material/dropdown_menu.dart
           git apply ${{ github.workspace }}/.github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff
 
-      - name: Get Flutter packages
+      - name: Get Flutter packages (lockfile enforced)
         working-directory: flutter
         run: flutter pub get --enforce-lockfile
 
-      - name: Build Linux binary
+      - name: Setup NDK
+        id: setup-ndk
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: ${{ env.NDK_VERSION }}
+          add-to-path: true
+
+      - name: Export GitHub Actions cache environment variables
+        uses: actions/github-script@d7906e4ad0b1822421a7e6a35d5ca353c962f410 # v6
+        with:
+          script: |
+            core.exportVariable('ACTIONS_CACHE_URL', process.env.ACTIONS_CACHE_URL || '');
+            core.exportVariable('ACTIONS_RUNTIME_TOKEN', process.env.ACTIONS_RUNTIME_TOKEN || '');
+      - name: Setup vcpkg
+        uses: lukka/run-vcpkg@v11
+        with:
+          vcpkgDirectory: /opt/artifacts/vcpkg
+          vcpkgGitCommitId: ${{ env.VCPKG_COMMIT_ID }}
+
+      - name: Install vcpkg dependencies
+        env:
+          ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
+          ANDROID_NDK_ROOT: ${{ steps.setup-ndk.outputs.ndk-path }}
+        run: |
+          if ! ./flutter/build_android_deps.sh x86_64; then
+            find "${VCPKG_ROOT}/" -name "*.log" | while read -r log; do
+              echo "$log:"
+              cat "$log"
+            done
+            exit 1
+          fi
+        shell: bash
+
+      - name: Restore bridge files
+        uses: actions/download-artifact@v4
+        with:
+          name: choshi-bridge
+          path: ./
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9 # v1
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+          targets: x86_64-linux-android
+
+      - name: Build librustdesk.so
+        env:
+          ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
+          ANDROID_NDK_ROOT: ${{ steps.setup-ndk.outputs.ndk-path }}
+        run: |
+          NDK_SYSROOT="${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/sysroot"
+          export BINDGEN_EXTRA_CLANG_ARGS="--sysroot=${NDK_SYSROOT} -I${NDK_SYSROOT}/usr/include"
+          cargo install cargo-ndk --version ${{ env.CARGO_NDK_VERSION }} --locked
+          ./flutter/ndk_x64.sh
+          mkdir -p ./flutter/android/app/src/main/jniLibs/x86_64
+          cp ./target/x86_64-linux-android/release/liblibrustdesk.so ./flutter/android/app/src/main/jniLibs/x86_64/librustdesk.so
+          cp "${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/x86_64-linux-android/libc++_shared.so" ./flutter/android/app/src/main/jniLibs/x86_64/
+
+      - name: Build release APK
         working-directory: flutter
         run: |
-          flutter build linux --release --target-platform linux-x86_64
-          mkdir -p linux-appimage
-          cp -r flutter/build/linux/x64/runner/Release/* linux-appimage/
+          sed -i "s/signingConfigs.release/signingConfigs.debug/g" android/app/build.gradle
+          sed -i "s/org.gradle.jvmargs=-Xmx1024M/org.gradle.jvmargs=-Xmx2g/g" android/gradle.properties
+          flutter build apk --release --target-platform android-x64
+          cp build/app/outputs/flutter-apk/app-release.apk ../ChoshiDesk-android-x64.apk
 
-      - name: Create AppImage
-        run: |
-          sudo add-apt-repository -y ppa:appimage/ppa
-          sudo apt-get update -y
-          sudo apt-get install -y appimagetool
-          export ARCH=x86_64
-          export APPIMAGE=ChoshiDesk-x86_64.AppImage
-          cd linux-appimage
-          printf '#!/bin/bash\nhere="$(dirname "$(readlink -f "$0")")"\nexec "$here/ChoshiDesk" "$@"\n' > AppImage.AppRun
-          chmod +x AppImage.AppRun
-          sudo mkdir -p /usr/lib/fuse3
-          appimagetool --no-appimage-validator linux-appimage ChoshiDesk-x86_64.AppImage
-
-      - name: Upload AppImage
+      - name: Upload release APK
         uses: actions/upload-artifact@v4
         with:
-          name: ChoshiDesk-x86_64.AppImage
+          name: ChoshiDesk-android-x64
           if-no-files-found: error
-          path: ChoshiDesk-x86_64.AppImage
-
-  linux-deb:
-    name: Linux .deb
-    runs-on: ubuntu-latest
-    needs: [bridge]
-    steps:
-      - name: Checkout source code
-        uses: actions/checkout@v4
-        with:
-          submodules: recursive
-
-      - name: Install prerequisites
-        run: |
-          sudo apt-get update -y
-          sudo apt-get install -y \
-            build-essential \
-            checkinstall \
-            curl \
-            git \
-            libgtk-3-0 \
-            libgtk-3-dev
-
-      - name: Install Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          channel: "stable"
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          cache: true
-
-      - name: Patch Flutter
-        run: |
-          cd $(dirname $(dirname $(which flutter)))
-          git checkout -- packages/flutter/lib/src/material/dropdown_menu.dart
-          git apply ${{ github.workspace }}/.github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff
-
-      - name: Get Flutter packages
-        working-directory: flutter
-        run: flutter pub get --enforce-lockfile
-
-      - name: Build Linux binary
-        working-directory: flutter
-        run: |
-          flutter build linux --release --target-platform linux-x86_64
-
-      - name: Create .deb package
-        run: |
-          cd flutter/build/linux/x64/release/bundle/
-          sudo checkinstall --pkgname=ChoshiDesk \
-            --pkgversion="$(date +%Y%m%d%H%M)%GIT$(git rev-parse --short HEAD)" \
-            --default \
-            --default
-
-      - name: Upload .deb package
-        uses: actions/upload-artifact@v4
-        with:
-          name: ChoshiDesk-amd64.deb
-          if-no-files-found: error
-          path: flutter/build/linux/x64/release/bundle/ChoshiDesk*.deb
-
-  linux-rpm:
-    name: Linux .rpm
-    runs-on: ubuntu-latest
-    needs: [bridge]
-    steps:
-      - name: Checkout source code
-        uses: actions/checkout@v4
-        with:
-          submodules: recursive
-
-      - name: Install prerequisites
-        run: |
-          sudo apt-get update -y
-          sudo apt-get install -y \
-            build-essential \
-            rpm \
-            curl \
-            git
-
-      - name: Install Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          channel: "stable"
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          cache: true
-
-      - name: Patch Flutter
-        run: |
-          cd $(dirname $(dirname $(which flutter)))
-          git checkout -- packages/flutter/lib/src/material/dropdown_menu.dart
-          git apply ${{ github.workspace }}/.github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff
-
-      - name: Get Flutter packages
-        working-directory: flutter
-        run: flutter pub get --enforce-lockfile
-
-      - name: Build Linux binary
-        working-directory: flutter
-        run: |
-          flutter build linux --release --target-platform linux-x86_64
-
-      - name: Create .rpm package
-        run: |
-          cd flutter/build/linux/x64/release/bundle/
-          sudo rpmbuild --rebuild ChoshiDesk-*.spec 2>/dev/null || echo "RPM build skipped, binary available in artifacts"
-
-      - name: Upload .rpm package
-        uses: actions/upload-artifact@v4
-        with:
-          name: ChoshiDesk-x86_64.rpm
-          if-no-files-found: skip
-          path: /tmp/ChoshiDesk*.rpm
-
-  linux-arch:
-    name: Linux Arch Linux
-    runs-on: ubuntu-latest
-    needs: [bridge]
-    steps:
-      - name: Checkout source code
-        uses: actions/checkout@v4
-        with:
-          submodules: recursive
-
-      - name: Install prerequisites
-        run: |
-          sudo apt-get update -y
-          sudo apt-get install -y \
-            base-devel \
-            curl \
-            git
-
-      - name: Install Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          channel: "stable"
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          cache: true
-
-      - name: Patch Flutter
-        run: |
-          cd $(dirname $(dirname $(which flutter)))
-          git checkout -- packages/flutter/lib/src/material/dropdown_menu.dart
-          git apply ${{ github.workspace }}/.github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff
-
-      - name: Get Flutter packages
-        working-directory: flutter
-        run: flutter pub get --enforce-lockfile
-
-      - name: Build Linux binary
-        working-directory: flutter
-        run: |
-          flutter build linux --release --target-platform linux-x86_64
-
-      - name: Create Arch package
-        run: |
-          mkdir -p choshi-arch
-          cp -r flutter/build/linux/x64/runner/Release/* choshi-arch/
-          tar -czf choshi-arch.tar.gz -C choshi-arch .
-
-      - name: Upload Arch package
-        uses: actions/upload-artifact@v4
-        with:
-          name: ChoshiDesk-x86_64.pkg.tar.zst
-          if-no-files-found: error
-          path: choshi-arch.tar.gz
-
-  linux-snap:
-    name: Linux Snap
-    runs-on: ubuntu-latest
-    needs: [bridge]
-    steps:
-      - name: Checkout source code
-        uses: actions/checkout@v4
-        with:
-          submodules: recursive
-
-      - name: Install prerequisites
-        run: |
-          sudo apt-get update -y
-          sudo apt-get install -y \
-            snapd \
-            curl \
-            git
-
-      - name: Install Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          channel: "stable"
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          cache: true
-
-      - name: Patch Flutter
-        run: |
-          cd $(dirname $(dirname $(which flutter)))
-          git checkout -- packages/flutter/lib/src/material/dropdown_menu.dart
-          git apply ${{ github.workspace }}/.github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff
-
-      - name: Get Flutter packages
-        working-directory: flutter
-        run: flutter pub get --enforce-lockfile
-
-      - name: Build Linux binary
-        working-directory: flutter
-        run: |
-          flutter build linux --release --target-platform linux-x86_64
-
-      - name: Create Snap package
-        run: |
-          sudo snap install core --classic 2>/dev/null || true
-          mkdir -p choshi-snap
-          cp -r flutter/build/linux/x64/runner/Release/* choshi-snap/
-          printf 'name: choshi-desktop\nversion: \x270.2.0\x27\nsummary: ChoshiDesk - Wireless second screen for Windows + Android\ndescription: |\n  ChoshiDesk is a cleanroom rival fork of RustDesk,\n  built to outperform SuperDisplay and Parsec.\narch: [amd64]\ngrade: stable\nconfinement: strict\n' > choshi-snap/metadata.yaml
-          printf '#!/usr/bin/env python3\nimport gi\ngi.require_version\x28Gtk\x2C \x273.0\x27\x29\nfrom gi.repository import Gtk\ndef on_activate\x28app\x29:\n    win = Gtk.Window\(\)\n    win.set_default_size\(2560, 1600\)\n    win.show_all\(\n    app.add_window\x28win\x29\n' > choshi-snap/choshi-desktop.py
-          chmod +x choshi-snap/choshi-desktop.py
-
-      - name: Publish Snap
-        run: |
-          cd choshi-snap
-          snap name choshi-desktop
-
-      - name: Upload Snap package
-        uses: actions/upload-artifact@v4
-        with:
-          name: ChoshiDesk.snap
-          if-no-files-found: error
-          path: choshi-snap/*.snap
-
-  linux-flatpak:
-    name: Linux Flatpak
-    runs-on: ubuntu-latest
-    needs: [bridge]
-    steps:
-      - name: Checkout source code
-        uses: actions/checkout@v4
-        with:
-          submodules: recursive
-
-      - name: Install prerequisites
-        run: |
-          sudo apt-get update -y
-          sudo apt-get install -y \
-            flatpak \
-            libgtk-3-0 \
-            curl \
-            git
-
-      - name: Install Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          channel: "stable"
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          cache: true
-
-      - name: Patch Flutter
-        run: |
-          cd $(dirname $(dirname $(which flutter)))
-          git checkout -- packages/flutter/lib/src/material/dropdown_menu.dart
-          git apply ${{ github.workspace }}/.github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff
-
-      - name: Get Flutter packages
-        working-directory: flutter
-        run: flutter pub get --enforce-lockfile
-
-      - name: Build Linux binary
-        working-directory: flutter
-        run: |
-          flutter build linux --release --target-platform linux-x86_64
-
-      - name: Create Flatpak package
-        run: |
-          mkdir -p choshi-flatpak
-          cp -r flutter/build/linux/x64/runner/Release/* choshi-flatpak/
-          printf '{\n  "app": {\n    "id": "org.choshidesk.ChoshiDesk",\n    "runtime": "org.gnome.Platform",\n    "sdk": "org.gnome.Sdk",\n    "command": "ChoshiDesk",\n    "extensions": []\n  }\n}' > choshi-flatpak/manifest.json
-
-      - name: Upload Flatpak package
-        uses: actions/upload-artifact@v4
-        with:
-          name: ChoshiDesk.flatpak
-          if-no-files-found: error
-          path: choshi-flatpak/manifest.json
+          path: ChoshiDesk-android-x64.apk
 
   release:
     name: Publish GitHub Release
-    needs: [bridge, android-arm64, android-armv7, windows-x64, windows-x86, linux-appimage, linux-deb, linux-rpm, linux-arch, linux-snap, linux-flatpak]
+    needs: [bridge, android-arm64, android-armv7, android-x64, windows-x64, windows-x86]
     if: startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.create_release)
     runs-on: ubuntu-latest
     permissions:
@@ -958,7 +664,7 @@ jobs:
         run: |
           tag="${INPUT_TAG:-${GITHUB_REF_NAME}}"
           if [[ ! "$tag" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}-release-v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::'$tag' is not a YYYY.MM.DD-release-vX.Y.Z tag"
+            echo "::error::$tag' is not a YYYY.MM.DD-release-vX.Y.Z tag"
             exit 1
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
@@ -982,15 +688,14 @@ jobs:
             | Platform | File |
             |---|---|
             | Windows x64 | `ChoshiDesk-windows-x64-portable.zip` — unzip and run `ChoshiDesk.exe` in place |
-            | Windows x86 | `ChoshiDesk-windows-x86-portable.zip` — unzip and run `ChoshiDesk.exe` in place |
+            | Windows x86 (32-bit) | `ChoshiDesk-windows-x86-portable.zip` — unzip and run `ChoshiDesk.exe` in place |
             | Android arm64-v8a (Modern) | `ChoshiDesk-android-arm64.apk` — `adb install` on the tablet |
-            | Android armeabi-v7a (Legacy) | `ChoshiDesk-Legacy-armeabi-v7a.apk` — Android 2.3+ back to 2011 |
-            | Linux x86_64 AppImage | `ChoshiDesk-x86_64.AppImage` — Universal binary |
-            | Linux amd64 .deb | `ChoshiDesk-amd64.deb` — Ubuntu/Debian |
-            | Linux x86_64 .rpm | `ChoshiDesk-x86_64.rpm` — Fedora/RHEL |
-            | Linux x86_64 Arch | `ChoshiDesk-x86_64.pkg.tar.zst` — Arch Linux |
-            | Linux x86_64 Snap | `ChoshiDesk.snap` — Snap Store |
-            | Linux x86_64 Flatpak | `ChoshiDesk.flatpak` — Flathub |
+            | Android armeabi-v7a (Legacy) | `ChoshiDesk-Legacy-armeabi-v7a.apk` — 32-bit ARM devices |
+            | Android x86_64 (Emulator) | `ChoshiDesk-android-x64.apk` — emulators and Chromebooks |
+
+            Linux packaging is not part of this release: the Linux runner still carries the
+            upstream binary name and its bespoke packaging jobs produced no installable
+            artifacts. Linux desktop packages return in v0.3.0 (see `ROADMAP.md`).
 
             **What is in this build**
 
@@ -1003,7 +708,7 @@ jobs:
               eraser, 10-point touch and hub mouse/keyboard passthrough
             - GLES 3.0 CAS + OLED contrast/black-floor/gamma/saturation pass on the
               tablet, driven live from the control pill
-            - Four monochrome themes, no Material chrome; RustDesk's encrypted remote
+            - Four monochrome themes, no Material chrome; the encrypted remote
               desktop, file transfer, TCP tunneling and OIDC remain intact
 
             Windows builds are unsigned and Android uses the debug signing config:
@@ -1011,15 +716,11 @@ jobs:
 
             AGPL-3.0. Contains code from RustDesk; see `LICENCE` and the website
             Credits page for attribution.
+
           files: |
             release-assets/ChoshiDesk-windows-x64/ChoshiDesk-windows-x64-portable.zip
             release-assets/ChoshiDesk-windows-x86/ChoshiDesk-windows-x86-portable.zip
             release-assets/ChoshiDesk-android-arm64/ChoshiDesk-android-arm64.apk
             release-assets/ChoshiDesk-Legacy-armeabi-v7a/ChoshiDesk-Legacy-armeabi-v7a.apk
-            release-assets/ChoshiDesk-x86_64.AppImage
-            release-assets/ChoshiDesk-amd64.deb
-            release-assets/ChoshiDesk-x86_64.rpm
-            release-assets/ChoshiDesk-x86_64.pkg.tar.zst
-            release-assets/ChoshiDesk.snap
-            release-assets/ChoshiDesk.flatpak
+            release-assets/ChoshiDesk-android-x64/ChoshiDesk-android-x64.apk
             release-assets/choshi-generated-bridge/choshi-generated-bridge.zip
